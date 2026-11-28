@@ -3093,6 +3093,7 @@ conf_domain_cf_edit() {
                 sed -i "/^DOMAIN_CF=/d" "${DIR}/config/.env"
             fi
         fi
+        unset DOMAIN_CF
         muat_env
         echo -e "${GREEN}Domain CloudFront dihapus — baris 'Domain CF' tak tampil di kartu.${NC}"
     elif ! [[ "$h" =~ ^[a-zA-Z0-9.-]{3,100}(:[0-9]+)?$ ]]; then
