@@ -196,7 +196,15 @@ if [ -z "$ns" ]; then
     systemctl daemon-reload >/dev/null 2>&1 || true
 else
     echo -e "\\n[*] Membuat config Nginx SNI untuk Xray..."
+    # Pastikan modul stream tersedia (Amazon Linux)
+    if ! rpm -q nginx-mod-stream >/dev/null 2>&1; then
+        dnf install -y nginx-mod-stream >/dev/null 2>&1 || true
+    fi
     mkdir -p /etc/nginx/stream.d
+    # Pastikan stream.conf di-include di level top-level nginx.conf
+    if ! grep -q 'include /etc/nginx/stream.conf;' /etc/nginx/nginx.conf; then
+        sed -i '/^http {/i include /etc/nginx/stream.conf;' /etc/nginx/nginx.conf
+    fi
     if [ -f /etc/nginx/stream.conf ] && ! grep -q 'include /etc/nginx/stream.d/\*.conf' /etc/nginx/stream.conf; then
         old_port=$(grep -oE 'listen[[:space:]]+[0-9]+' /etc/nginx/stream.conf | head -1 | grep -oE '[0-9]+' || true)
         old_backend=$(grep -oE 'proxy_pass[[:space:]]+[^;]+' /etc/nginx/stream.conf | head -1 | awk '{print $2}' || true)
