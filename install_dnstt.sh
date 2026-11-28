@@ -228,6 +228,18 @@ stream {
 EOF
     fi
 
+    mkdir -p /etc/nginx/stream.d
+    if [ ! -f /etc/nginx/stream.d/ssh_direct.conf ]; then
+        cat > /etc/nginx/stream.d/ssh_direct.conf <<EOF
+server {
+    listen 20869;
+    proxy_pass 127.0.0.1:20189;
+    proxy_protocol on;
+    proxy_timeout 300s;
+}
+EOF
+    fi
+
     read -p "VMess SNI domain (kosong skip): " vmess_domain
     read -p "VMess port [10001]: " vmess_port
     vmess_port=${vmess_port:-10001}
