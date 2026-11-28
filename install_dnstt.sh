@@ -4,11 +4,11 @@
 
 set -u
 
-RED='\\u001b[0;31m'
-GREEN='\\u001b[0;32m'
-YELLOW='\\u001b[0;33m'
-CYAN='\\u001b[0;36m'
-NC='\\u001b[0m'
+RED='\u001b[0;31m'
+GREEN='\u001b[0;32m'
+YELLOW='\u001b[0;33m'
+CYAN='\u001b[0;36m'
+NC='\u001b[0m'
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${DIR}/config/.env"
