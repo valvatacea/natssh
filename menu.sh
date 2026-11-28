@@ -3126,6 +3126,7 @@ conf_dnstt_domain_edit() {
                 sed -i "/^DNSTT_DOMAIN=/d" "${DIR}/config/.env"
             fi
         fi
+        unset DNSTT_DOMAIN
         muat_env
         echo -e "${GREEN}DNSTT Domain dihapus — baris 'DNSTT Domain' tak tampil di kartu.${NC}"
         echo -e "${YELLOW}Update DNS record A ke domain baru jika diperlukan.${NC}"
@@ -3159,6 +3160,7 @@ conf_dnstt_ns_edit() {
                 sed -i "/^DNSTT_NS=/d" "${DIR}/config/.env"
             fi
         fi
+        unset DNSTT_NS
         muat_env
         systemctl stop natssh-dnstt >/dev/null 2>&1 || true
         systemctl disable natssh-dnstt >/dev/null 2>&1 || true
