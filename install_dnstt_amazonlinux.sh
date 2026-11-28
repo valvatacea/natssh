@@ -255,6 +255,9 @@ EOF
         echo -e "${RED}Config nginx invalid. Hapus dnstt.conf.${NC}"
         rm -f /etc/nginx/stream.d/dnstt.conf
     else
+        systemctl stop nginx 2>/dev/null || true
+        pkill -f nginx 2>/dev/null || true
+        sleep 1
         systemctl restart nginx >/dev/null 2>&1 || true
         echo -e "${GREEN}Config Nginx SNI DNSTT dibuat.${NC}"
     fi
