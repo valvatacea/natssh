@@ -151,7 +151,9 @@ else
 fi
 
 echo -e "\\n[*] Mengunduh dan build DNSTT..."
-rm -rf /tmp/dnstt-build
+rm -rf /tmp/dnstt-build /tmp/go
+export GOPATH=/tmp/go
+export GOMODCACHE=/tmp/go/pkg/mod
 if ! git clone https://www.bamsoftware.com/git/dnstt.git /tmp/dnstt-build >/dev/null 2>&1; then
     echo -e "${RED}Gagal clone DNSTT.${NC}"
     exit 1
@@ -315,7 +317,7 @@ EOF
 fi
 
 # Bersihkan build
-rm -rf /tmp/dnstt-build
+rm -rf /tmp/dnstt-build /tmp/go
 if [ "$INSTALLED_GO" = "1" ]; then
     rm -rf /usr/local/go
     echo -e "${GREEN}Go yang diinstall installer dihapus (build sukses).${NC}"
