@@ -3128,6 +3128,13 @@ conf_dnstt_control() {
         echo -e "DNSTT NS       : ${YELLOW}${DNSTT_NS:-BELUM DIATUR}${NC}"
         echo -e "DNSTT Domain   : ${YELLOW}${DNSTT_DOMAIN:-BELUM DIATUR}${NC}"
         echo -e "DNSTT PubKey   : ${YELLOW}${DNSTT_PUBKEY:-BELUM DIATUR}${NC}"
+        if [ -f /etc/nginx/stream.d/dnstt.conf ]; then
+            routes=$(grep -E '127\.0\.0\.1:[0-9]+' /etc/nginx/stream.d/dnstt.conf | grep -v 'default' || true)
+            if [ -n "$routes" ]; then
+                echo -e "${CYAN}Xray routes (dnstt.conf):${NC}"
+                echo "$routes" | sed 's/^/  /'
+            fi
+        fi
         garis
         printf "  %-3s %-46s\n" "1." "Start DNSTT"
         printf "  %-3s %-46s\n" "2." "Stop DNSTT"
