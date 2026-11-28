@@ -475,9 +475,9 @@ echo -e "\n[*] Memeriksa perintah idn/idn2 (untuk domain internasional)..."
 if ! command -v idn >/dev/null 2>&1 && ! command -v idn2 >/dev/null 2>&1; then
     echo -e "${YELLOW}idn/idn2 belum terpasang. Memasang libidn2...${NC}"
     if command -v dnf >/dev/null 2>&1; then
-        dnf makecache -y -qq && dnf install -y libidn2
+        dnf makecache -y -qq && dnf install -y idn2
     elif command -v apk >/dev/null 2>&1; then
-        apk add libidn2
+        apk add idn2
     else
         echo -e "${RED}Gagal memasang idn (paket manager tidak didukung).${NC}"
     fi
