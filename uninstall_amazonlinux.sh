@@ -68,8 +68,15 @@ else
 fi
 echo -e "${GREEN}Config nginx natssh dibersihkan.${NC}"
 
-# Jangan hapus nginx otomatis (dipertahankan untuk 3x-ui/reverse proxy)
-echo -e "${YELLOW}Package nginx dipertahankan (berguna untuk 3x-ui/reverse proxy).${NC}"
+read -p "Hapus juga package nginx & mod stream dari sistem? (y/N): " purge_nginx
+if [[ "$purge_nginx" =~ ^[Yy]$ ]]; then
+    dnf remove -y nginx nginx-mod-stream 2>/dev/null || true
+    dnf autoremove -y 2>/dev/null || true
+    rm -rf /etc/nginx
+    echo -e "${GREEN}Package nginx dihapus.${NC}"
+else
+    echo -e "${YELLOW}Package nginx dipertahankan (berguna untuk 3x-ui/reverse proxy).${NC}"
+fi
 
 echo -e "\n[*] Membersihkan crontab natssh..."
 crontab_l=$(crontab -l 2>/dev/null)
@@ -103,7 +110,8 @@ if [[ "$hapus_file" =~ ^[Yy]$ ]]; then
     if [[ "$hapus_data" =~ ^[Yy]$ ]]; then
         rm -rf "$DIR/banners" "$DIR/logs" "$DIR/limits" "$DIR/dnstt" "$DIR/suspended"
         rm -f "$DIR/config/host.conf" "$DIR/config/port.conf" "$DIR/config/ip.conf" "$DIR/config/hide_ip.conf" "$DIR/config/suspend_minutes.conf" "$DIR/config/cdn_geo.conf" "$DIR/config/cf_ips.cache" "$DIR/config/cfront_ips.cache" "$DIR/config/host_cf.conf" "$DIR/config/.env" "$DIR/config/promo"
-        echo -e "${GREEN}Data natssh terhapus (acme.sh/.acme.sh dipertahankan).${NC}"
+        rm -rf /root/.acme.sh
+        echo -e "${GREEN}Data natssh terhapus.${NC}"
     else
         echo -e "${YELLOW}Data dipertahankan.${NC}"
     fi
