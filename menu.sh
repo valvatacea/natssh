@@ -24,9 +24,17 @@ fi
 
 port_ws() {
     # Port WebSocket — baca dari config/.env (NATSSH_WS_PORT)
+    local p=""
     if [ -f "${DIR}/config/.env" ]; then
-        grep "^NATSSH_WS_PORT=" "${DIR}/config/.env" 2>/dev/null | cut -d= -f2
+        p=$(grep "^NATSSH_WS_PORT=" "${DIR}/config/.env" 2>/dev/null | tail -1 | cut -d= -f2 | tr -d '[:space:]')
     fi
+    if [ -z "$p" ]; then
+        p=$(grep "mulai:" "${DIR}/logs/ws.log" 2>/dev/null | tail -1 | sed -n 's/.*ws=\\([0-9]*\\).*/\\1/p')
+    fi
+    if [ -z "$p" ]; then
+        p=20865
+    fi
+    echo "$p"
 }
 
 garis() { echo -e "${GREEN}======================================${NC}"; }
