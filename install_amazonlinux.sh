@@ -546,6 +546,10 @@ sed -i 's/^[[:space:]]*worker_connections .*/    worker_connections 4096;/' /etc
 if ! grep -q 'worker_rlimit_nofile' /etc/nginx/nginx.conf; then
     sed -i '/^pid \/run\/nginx\.pid;$/a worker_rlimit_nofile 65535;' /etc/nginx/nginx.conf
 fi
+# Hentikan nginx lama/leftover agar tidak bentrok port
+systemctl stop nginx 2>/dev/null || true
+pkill -f nginx 2>/dev/null || true
+sleep 1
 nginx -t && (systemctl restart nginx 2>/dev/null || systemctl enable --now nginx)
 echo -e "${GREEN}Service nginx berhasil dibuat dan dijalankan di port ${nginx_port} SSL -> 127.0.0.1:${ws_port}!${NC}"
 
@@ -584,6 +588,9 @@ stream {
     include /etc/nginx/stream.d/*.conf;
 }
 EOF
+systemctl stop nginx 2>/dev/null || true
+pkill -f nginx 2>/dev/null || true
+sleep 1
 nginx -t && systemctl restart nginx
 echo -e "${GREEN}Service Nginx Stream dijalankan di port ${stream_port} -> 127.0.0.1:${direct_port}!${NC}"
 
