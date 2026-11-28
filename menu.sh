@@ -3129,7 +3129,7 @@ conf_dnstt_control() {
         echo -e "DNSTT Domain   : ${YELLOW}${DNSTT_DOMAIN:-BELUM DIATUR}${NC}"
         echo -e "DNSTT PubKey   : ${YELLOW}${DNSTT_PUBKEY:-BELUM DIATUR}${NC}"
         if [ -f /etc/nginx/stream.d/dnstt.conf ]; then
-            routes=$(grep -E '127\.0\.0\.1:[0-9]+' /etc/nginx/stream.d/dnstt.conf | grep -v 'default' || true)
+            routes=$(grep -E '127\.0\.0\.1:[0-9]+' /etc/nginx/stream.d/dnstt.conf | grep -v 'default' | grep -v 'listen' || true)
             if [ -n "$routes" ]; then
                 echo -e "${CYAN}Xray routes (dnstt.conf):${NC}"
                 echo "$routes" | while IFS= read -r line; do
