@@ -6,11 +6,11 @@
 # Semua tampilan waktu ke user pakai WIB (GMT+7)
 export TZ=Asia/Jakarta
 
-RED='\u001b[0;31m'
-GREEN='\u001b[0;32m'
-YELLOW='\u001b[0;33m'
-CYAN='\u001b[0;36m'
-NC='\u001b[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
 
 # Direktori natssh (portabel jika dipindah)
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -2899,11 +2899,11 @@ menu_conf() {
 # Semua tampilan waktu ke user pakai WIB (GMT+7)
 export TZ=Asia/Jakarta
 
-RED='\u001b[0;31m'
-GREEN='\u001b[0;32m'
-YELLOW='\u001b[0;33m'
-CYAN='\u001b[0;36m'
-NC='\u001b[0m'
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
 
 # Direktori natssh (portabel jika dipindah)
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
