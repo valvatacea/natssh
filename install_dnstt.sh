@@ -106,9 +106,14 @@ if ss -tuln 2>/dev/null | grep -q ':53 '; then
 fi
 
 echo -e "\\n[*] Menginstal dependensi firewall..."
-apt-get update >/dev/null 2>&1
-DEBIAN_FRONTEND=noninteractive apt-get install -y iptables iptables-persistent >/dev/null 2>&1
 mkdir -p /etc/iptables
+if command -v dnf >/dev/null 2>&1; then
+    dnf makecache -y >/dev/null 2>&1
+    dnf install -y iptables iptables-services >/dev/null 2>&1
+elif command -v apt-get >/dev/null 2>&1; then
+    apt-get update >/dev/null 2>&1
+    DEBIAN_FRONTEND=noninteractive apt-get install -y iptables iptables-persistent >/dev/null 2>&1
+fi
 
 echo -e "[*] Membuka dan redirect UDP 53 -> 5300..."
 iptables -C INPUT -p udp --dport 53 -j ACCEPT >/dev/null 2>&1 || iptables -I INPUT -p udp --dport 53 -j ACCEPT
@@ -117,8 +122,14 @@ IFACE="${IFACE:-$(ip -o -4 route show to default 2>/dev/null | awk '{print $5}' 
 IFACE="${IFACE:-eth0}"
 iptables -t nat -C PREROUTING -i "$IFACE" -p udp --dport 53 -j REDIRECT --to-port 5300 >/dev/null 2>&1 || \
     iptables -t nat -I PREROUTING -i "$IFACE" -p udp --dport 53 -j REDIRECT --to-port 5300
-iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
-ip6tables-save > /etc/iptables/rules.v6 2>/dev/null || true
+if command -v dnf >/dev/null 2>&1; then
+    iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
+    service iptables save >/dev/null 2>&1 || true
+    systemctl enable iptables >/dev/null 2>&1 || true
+else
+    iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
+    ip6tables-save > /etc/iptables/rules.v6 2>/dev/null || true
+fi
 
 # Install Go jika belum ada
 INSTALLED_GO=0
@@ -194,8 +205,12 @@ if [ -z "$ns" ]; then
 else
     echo -e "\\n[*] Membuat config Nginx SNI untuk Xray..."
     if ! dpkg -s libnginx-mod-stream >/dev/null 2>&1; then
-        apt-get update >/dev/null 2>&1 || true
-        DEBIAN_FRONTEND=noninteractive apt-get install -y libnginx-mod-stream >/dev/null 2>&1 || true
+        if command -v dnf >/dev/null 2>&1; then
+            dnf install -y nginx-mod-stream >/dev/null 2>&1 || true
+        elif command -v apt-get >/dev/null 2>&1; then
+            apt-get update >/dev/null 2>&1 || true
+            DEBIAN_FRONTEND=noninteractive apt-get install -y libnginx-mod-stream >/dev/null 2>&1 || true
+        fi
     fi
     mkdir -p /etc/nginx/stream.d
     if ! grep -q 'include /etc/nginx/stream.conf;' /etc/nginx/nginx.conf; then
