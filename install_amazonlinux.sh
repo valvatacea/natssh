@@ -391,6 +391,39 @@ fi
 
 rm -f /etc/nginx/sites-enabled/default
 
+# Backup config default lalu hapus blok default server (listen 80) — setara Ubuntu
+if [ -f /etc/nginx/nginx.conf ] && [ ! -f /etc/nginx/nginx.conf.bak ]; then
+    cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
+fi
+python3 - <<'PY'
+import re
+path = '/etc/nginx/nginx.conf'
+if not __import__('os').path.exists(path):
+    raise SystemExit
+lines = open(path).read().splitlines(keepends=True)
+out = []; i = 0; n = len(lines)
+pat = re.compile(r'listen\s+80\b')
+while i < n:
+    if lines[i].strip() == 'server {':
+        block = []; depth = 0; k = i
+        while k < n:
+            block.append(lines[k])
+            depth += lines[k].count('{') - lines[k].count('}')
+            if k > i and depth == 0:
+                break
+            k += 1
+        text = ''.join(block)
+        if pat.search(text):
+            i = k + 1
+            continue
+        out.extend(block)
+        i = k + 1
+        continue
+    out.append(lines[i])
+    i += 1
+open(path, 'w').write(''.join(out))
+PY
+
 ssl_domain=${ssl_domain}
 if [ -z "$ssl_domain" ]; then
     read -p "Masukkan Domain/Host (contoh: id1.xenonblue.qzz.io): " ssl_domain

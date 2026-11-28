@@ -2850,9 +2850,78 @@ conf_nginx_stream_port() {
         return
     fi
     if ss -tln | grep -q ":$new_port "; then
-        echo -e "${RED}Gagal: port $new_port sedang dipakai proses lain!${NC}"
-        pause
-        return
+        _default_target=""
+        if [ -f /etc/nginx/sites-enabled/default ] && grep -Eq "listen[[:space:]]+${new_port}\b" /etc/nginx/sites-enabled/default 2>/dev/null; then
+            _default_target="sites"
+        elif grep -Eq "listen[[:space:]]+${new_port}\b" /etc/nginx/nginx.conf 2>/dev/null; then
+            _default_target="nginxconf"
+        fi
+
+        if [ -n "$_default_target" ]; then
+            echo -e "${YELLOW}Port $new_port tampak dipakai default server nginx.${NC}"
+            read -p "Backup + nonaktifkan default server itu? (y/N): " _free
+            if [[ "$_free" =~ ^[Yy]$ ]]; then
+                if [ "$_default_target" = "sites" ]; then
+                    _bak="/etc/nginx/sites-enabled/default.bak.$(date +%F-%H%M%S)"
+                    mv /etc/nginx/sites-enabled/default "$_bak"
+                else
+                    _bak="/etc/nginx/nginx.conf.bak.$(date +%F-%H%M%S)"
+                    cp /etc/nginx/nginx.conf "$_bak"
+                    python3 - "$new_port" <<'PY'
+import re, sys
+port = sys.argv[1]
+path = '/etc/nginx/nginx.conf'
+lines = open(path).read().splitlines(keepends=True)
+out = []; i = 0; n = len(lines)
+pat = re.compile(r'listen\s+' + re.escape(port) + r'\b')
+while i < n:
+    if lines[i].strip() == 'server {':
+        block = []; depth = 0; k = i
+        while k < n:
+            block.append(lines[k])
+            depth += lines[k].count('{') - lines[k].count('}')
+            if k > i and depth == 0:
+                break
+            k += 1
+        text = ''.join(block)
+        if pat.search(text):
+            i = k + 1
+            continue
+        out.extend(block)
+        i = k + 1
+        continue
+    out.append(lines[i])
+    i += 1
+open(path, 'w').write(''.join(out))
+PY
+                fi
+                if ! nginx -t >/dev/null 2>&1; then
+                    echo -e "${RED}Config nginx invalid setelah perubahan. Kembalikan backup.${NC}"
+                    if [ "$_default_target" = "sites" ]; then
+                        mv "$_bak" /etc/nginx/sites-enabled/default
+                    else
+                        cp "$_bak" /etc/nginx/nginx.conf
+                    fi
+                    pause
+                    return
+                fi
+                systemctl reload nginx
+                sleep 1
+                if ss -tln | grep -q ":$new_port "; then
+                    echo -e "${RED}Port $new_port masih dipakai proses lain. Batal.${NC}"
+                    pause
+                    return
+                fi
+            else
+                echo -e "${RED}Gagal: port $new_port sedang dipakai proses lain!${NC}"
+                pause
+                return
+            fi
+        else
+            echo -e "${RED}Gagal: port $new_port sedang dipakai proses lain!${NC}"
+            pause
+            return
+        fi
     fi
     echo -e "${YELLOW}Restart nginx — koneksi aktif terputus 2-3 detik...${NC}"
     read -p "Yakin restart nginx? Koneksi aktif akan terputus (y/N): " cfr
