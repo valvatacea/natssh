@@ -103,8 +103,7 @@ if [[ "$hapus_file" =~ ^[Yy]$ ]]; then
     if [[ "$hapus_data" =~ ^[Yy]$ ]]; then
         rm -rf "$DIR/banners" "$DIR/logs" "$DIR/limits" "$DIR/dnstt" "$DIR/suspended"
         rm -f "$DIR/config/host.conf" "$DIR/config/port.conf" "$DIR/config/ip.conf" "$DIR/config/hide_ip.conf" "$DIR/config/suspend_minutes.conf" "$DIR/config/cdn_geo.conf" "$DIR/config/cf_ips.cache" "$DIR/config/cfront_ips.cache" "$DIR/config/host_cf.conf" "$DIR/config/.env" "$DIR/config/promo"
-        rm -rf /root/.acme.sh
-        echo -e "${GREEN}Data natssh terhapus.${NC}"
+        echo -e "${GREEN}Data natssh terhapus (acme.sh/.acme.sh dipertahankan).${NC}"
     else
         echo -e "${YELLOW}Data dipertahankan.${NC}"
     fi
