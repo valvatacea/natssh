@@ -380,6 +380,15 @@ if ss -tln | grep -q ":${nginx_port} "; then
     echo -e "${YELLOW}Port ${nginx_port} sudah dipakai. Mencoba reuse (idempotent).${NC}"
 fi
 
+mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/conf.d
+# Amazon Linux default nginx.conf biasanya tidak include sites-enabled/* (layout Debian).
+# Tambahkan via conf.d agar symlink sites-enabled terbaca.
+if ! grep -q 'sites-enabled' /etc/nginx/nginx.conf 2>/dev/null; then
+    if [ ! -f /etc/nginx/conf.d/natssh-sites.conf ]; then
+        printf 'include /etc/nginx/sites-enabled/*;\n' > /etc/nginx/conf.d/natssh-sites.conf
+    fi
+fi
+
 rm -f /etc/nginx/sites-enabled/default
 
 ssl_domain=${ssl_domain}

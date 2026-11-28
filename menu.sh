@@ -2569,6 +2569,59 @@ conf_nginx_port() {
         pause
         return
     fi
+    if [ ! -f "$conf_file" ]; then
+        echo -e "${YELLOW}File $conf_file tidak ditemukan. Membuat ulang dari template install.sh...${NC}"
+        # Backend ws.py yang sedang berjalan (ambil dari log terakhir)
+        ws_port=$(grep "mulai:" "$DIR/logs/ws.log" 2>/dev/null | tail -1 | sed -n 's/.*ws=\([0-9]*\).*/\1/p')
+        if [ -z "$ws_port" ]; then
+            ws_port=$(port_ws)
+        fi
+        if [ -z "$ws_port" ]; then
+            ws_port=20265
+        fi
+        if [ -z "$cur" ]; then
+            if [ -f "${DIR}/config/.env" ] && grep -q "^NGINX_REVERSE_PORT=" "${DIR}/config/.env"; then
+                cur=$(grep "^NGINX_REVERSE_PORT=" "${DIR}/config/.env" | cut -d= -f2)
+            else
+                cur=20865
+            fi
+        fi
+        mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/conf.d /etc/nginx/ssl
+        if ! grep -q 'sites-enabled' /etc/nginx/nginx.conf 2>/dev/null; then
+            if [ ! -f /etc/nginx/conf.d/natssh-sites.conf ]; then
+                printf 'include /etc/nginx/sites-enabled/*;\n' > /etc/nginx/conf.d/natssh-sites.conf
+            fi
+        fi
+        cat > "$conf_file" <<EOF
+server {
+    listen ${new_port} ssl;
+    server_name _;
+
+    ssl_certificate /etc/nginx/ssl/natssh_fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/natssh_key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
+    ssl_prefer_server_ciphers on;
+
+    location / {
+        proxy_pass http://127.0.0.1:${ws_port};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_set_header X-Forwarded-Port \$server_port;
+        proxy_set_header X-CDN \$cdn_label;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+}
+EOF
+        ln -sf "$conf_file" /etc/nginx/sites-enabled/natssh-ws
+        echo -e "${GREEN}File $conf_file berhasil dibuat (listen $new_port, proxy $ws_port).${NC}"
+    fi
     sed -i "s/listen [0-9]* ssl;/listen $new_port ssl;/" "$conf_file"
     if [ -f "${DIR}/config/.env" ]; then
         if grep -q "^NGINX_REVERSE_PORT=" "${DIR}/config/.env"; then
