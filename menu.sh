@@ -2703,7 +2703,10 @@ conf_port_direct() {
         echo "NATSSH_SSH_DIRECT_PORT=$new_port" > "${DIR}/config/.env"
     fi
     muat_env
-    stconf="/etc/nginx/stream.conf"
+    stconf="/etc/nginx/stream.d/ssh_direct.conf"
+    if [ ! -f "$stconf" ]; then
+        stconf="/etc/nginx/stream.conf"
+    fi
     # Update stream proxy_pass SEBELUM restart service
     if [ -f "$stconf" ]; then
         sed -i "s|proxy_pass 127.0.0.1:[0-9]*;|proxy_pass 127.0.0.1:$new_port;|" "$stconf"
