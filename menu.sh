@@ -3132,7 +3132,15 @@ conf_dnstt_control() {
             routes=$(grep -E '127\.0\.0\.1:[0-9]+' /etc/nginx/stream.d/dnstt.conf | grep -v 'default' || true)
             if [ -n "$routes" ]; then
                 echo -e "${CYAN}Xray routes (dnstt.conf):${NC}"
-                echo "$routes" | sed 's/^/  /'
+                echo "$routes" | while IFS= read -r line; do
+                    port=$(echo "$line" | grep -oE '127\.0\.0\.1:[0-9]+' | cut -d: -f2)
+                    disp="${line%;}"
+                    if ss -tln 2>/dev/null | grep -q ":${port} "; then
+                        echo "  $disp  [AKTIF]"
+                    else
+                        echo "  $disp  [TIDAK AKTIF]"
+                    fi
+                done
             fi
         fi
         garis
