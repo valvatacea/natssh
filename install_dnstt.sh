@@ -250,6 +250,8 @@ EOF
         echo -e "${RED}Config nginx invalid. Hapus dnstt.conf.${NC}"
         rm -f /etc/nginx/stream.d/dnstt.conf
     else
+        mkdir -p /root/natssh/config
+        [ -f /root/natssh/config/cdn_geo.conf ] || touch /root/natssh/config/cdn_geo.conf
         systemctl stop nginx 2>/dev/null || true
         pkill -f nginx 2>/dev/null || true
         sleep 1
