@@ -390,6 +390,12 @@ if [ -z "$ssl_domain" ]; then
     fi
 fi
 
+echo -e "\n[*] Memeriksa cron (untuk acme.sh auto-renew)..."
+if ! command -v crontab >/dev/null 2>&1; then
+    dnf install -y cronie >/dev/null 2>&1
+    systemctl enable --now crond >/dev/null 2>&1 || true
+fi
+
 echo -e "\n[*] Memeriksa acme.sh..."
 if [ -x "$HOME/.acme.sh/acme.sh" ]; then
     acme_version=$("$HOME/.acme.sh/acme.sh" --version 2>/dev/null | head -1)
