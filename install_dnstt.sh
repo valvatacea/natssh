@@ -55,21 +55,20 @@ if [ -f "$ENV_FILE" ]; then
     ENV_BACKUP=1
 fi
 _rollback_env_dnstt() {
-    if [ "$?" -ne 0 ] && [ "$ENV_BACKUP" -eq 1 ] && [ -f "${ENV_FILE}.dnstt.bak" ]; then
+    local rc=$?
+    if [ "$rc" -ne 0 ] && [ "$ENV_BACKUP" -eq 1 ] && [ -f "${ENV_FILE}.dnstt.bak" ]; then
         cp "${ENV_FILE}.dnstt.bak" "$ENV_FILE"
-        rm -f "${ENV_FILE}.dnstt.bak"
-        echo -e "${RED}Rollback: .env dikembalikan ke versi sebelumnya.${NC}"
+        mv "${ENV_FILE}.dnstt.bak" "${ENV_FILE}.dnstt.failed" 2>/dev/null || true
+        echo -e "${RED}Rollback: .env dikembalikan dari backup.${NC}"
+        echo -e "${RED}File backup gagal disimpan di: ${ENV_FILE}.dnstt.failed${NC}"
+        echo -e "${RED}Exit code: ${rc}${NC}"
     fi
 }
 trap '_rollback_env_dnstt' EXIT
 
-domain="${1:-}"
+domain="${DOMAIN:-}"
 if [ -z "$domain" ]; then
-    if [ -n "${DOMAIN:-}" ]; then
-        domain="$DOMAIN"
-    else
-        read -p "Masukkan Domain/Host dasar (contoh: id1.xenonblue.qzz.io): " domain
-    fi
+    echo -e "${YELLOW}DOMAIN di .env kosong. DNSTT_DOMAIN akan dikosongkan; isi nanti via menu.${NC}"
 fi
 domain=$(echo "$domain" | xargs)
 if [ -z "$domain" ]; then
@@ -79,6 +78,9 @@ fi
 
 dnstt_domain="$domain"
 env_set "DNSTT_DOMAIN" "$dnstt_domain"
+if ! getent hosts "$dnstt_domain" >/dev/null 2>&1; then
+    echo -e "${YELLOW}Peringatan: ${dnstt_domain} belum resolve. Buat DNS record A ke IP VPS.${NC}"
+fi
 
 read -p "Masukkan DNSTT NS (wajib, kosong = edit nanti di menu.sh): " ns
 ns=$(echo "$ns" | xargs)
@@ -105,7 +107,7 @@ fi
 
 echo -e "\\n[*] Menginstal dependensi firewall..."
 apt-get update >/dev/null 2>&1
-apt-get install -y iptables iptables-persistent >/dev/null 2>&1
+DEBIAN_FRONTEND=noninteractive apt-get install -y iptables iptables-persistent >/dev/null 2>&1
 mkdir -p /etc/iptables
 
 echo -e "[*] Membuka dan redirect UDP 53 -> 5300..."
@@ -190,7 +192,28 @@ if [ -z "$ns" ]; then
 else
     echo -e "\\n[*] Membuat config Nginx SNI untuk Xray..."
     mkdir -p /etc/nginx/stream.d
-    if [ ! -f /etc/nginx/stream.conf ]; then
+    if [ -f /etc/nginx/stream.conf ] && ! grep -q 'include /etc/nginx/stream.d/\*.conf' /etc/nginx/stream.conf; then
+        old_port=$(grep -oE 'listen[[:space:]]+[0-9]+' /etc/nginx/stream.conf | head -1 | grep -oE '[0-9]+' || true)
+        old_backend=$(grep -oE 'proxy_pass[[:space:]]+[^;]+' /etc/nginx/stream.conf | head -1 | awk '{print $2}' || true)
+        old_port=${old_port:-20869}
+        old_backend=${old_backend:-127.0.0.1:20269}
+        if [ ! -f /etc/nginx/stream.d/ssh_direct.conf ]; then
+            cat > /etc/nginx/stream.d/ssh_direct.conf <<EOF
+server {
+    listen ${old_port};
+    proxy_pass ${old_backend};
+    proxy_protocol on;
+    proxy_timeout 300s;
+}
+EOF
+        fi
+        cp /etc/nginx/stream.conf /etc/nginx/stream.conf.bak.$(date +%s) 2>/dev/null || true
+        cat > /etc/nginx/stream.conf <<EOF
+stream {
+    include /etc/nginx/stream.d/*.conf;
+}
+EOF
+    elif [ ! -f /etc/nginx/stream.conf ]; then
         cat > /etc/nginx/stream.conf <<EOF
 stream {
     include /etc/nginx/stream.d/*.conf;
