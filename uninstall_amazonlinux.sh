@@ -68,15 +68,8 @@ else
 fi
 echo -e "${GREEN}Config nginx natssh dibersihkan.${NC}"
 
-read -p "Hapus juga package nginx & mod stream dari sistem? (y/N): " purge_nginx
-if [[ "$purge_nginx" =~ ^[Yy]$ ]]; then
-    dnf remove -y nginx nginx-mod-stream 2>/dev/null || true
-    dnf autoremove -y 2>/dev/null || true
-    rm -rf /etc/nginx
-    echo -e "${GREEN}Package nginx dihapus.${NC}"
-else
-    echo -e "${YELLOW}Package nginx dipertahankan (berguna untuk 3x-ui/reverse proxy).${NC}"
-fi
+# Jangan hapus nginx otomatis (dipertahankan untuk 3x-ui/reverse proxy)
+echo -e "${YELLOW}Package nginx dipertahankan (berguna untuk 3x-ui/reverse proxy).${NC}"
 
 echo -e "\n[*] Membersihkan crontab natssh..."
 crontab_l=$(crontab -l 2>/dev/null)
