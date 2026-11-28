@@ -723,16 +723,16 @@ INSTALL_SUKSES=1
 rm -f "$DIR/config/.env.bak"
 
 echo -e "\n[*] DNSTT server (opsional)..."
-if [ ! -f "$DIR/install_dnstt.sh" ]; then
-    wget -qO "$DIR/install_dnstt.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/install_dnstt.sh
-    [ -s "$DIR/install_dnstt.sh" ] && chmod +x "$DIR/install_dnstt.sh"
+if [ ! -f "$DIR/install_dnstt_amazonlinux.sh" ]; then
+    wget -qO "$DIR/install_dnstt_amazonlinux.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/install_dnstt_amazonlinux.sh
+    [ -s "$DIR/install_dnstt_amazonlinux.sh" ] && chmod +x "$DIR/install_dnstt_amazonlinux.sh"
 fi
 read -p "Install DNSTT server juga? (y/N): " install_dnstt
 if [[ "$install_dnstt" =~ ^[Yy]$ ]]; then
-    if [ -x "$DIR/install_dnstt.sh" ]; then
-        bash "$DIR/install_dnstt.sh" "$ssl_domain"
+    if [ -x "$DIR/install_dnstt_amazonlinux.sh" ]; then
+        bash "$DIR/install_dnstt_amazonlinux.sh" "$ssl_domain"
     else
-        echo -e "${RED}Gagal menyiapkan install_dnstt.sh.${NC}"
+        echo -e "${RED}Gagal menyiapkan install_dnstt_amazonlinux.sh.${NC}"
     fi
 fi
 
