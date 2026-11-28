@@ -471,21 +471,25 @@ if [ -z "$CF_Token" ] && [ -z "${CF_Key}" ]; then
 fi
 ## Fase 10: Kredensial Cloudflare & Persiapan SSL (selesai)
 
-echo -e "\n[*] Memeriksa perintah idn (untuk domain internasional)..."
-if ! command -v idn >/dev/null 2>&1; then
-    echo -e "${YELLOW}idn belum terpasang. Memasang...${NC}"
+echo -e "\n[*] Memeriksa perintah idn/idn2 (untuk domain internasional)..."
+if ! command -v idn >/dev/null 2>&1 && ! command -v idn2 >/dev/null 2>&1; then
+    echo -e "${YELLOW}idn/idn2 belum terpasang. Memasang libidn2...${NC}"
     if command -v dnf >/dev/null 2>&1; then
-        dnf makecache -y -qq && dnf install -y idn
+        dnf makecache -y -qq && dnf install -y libidn2
     elif command -v apk >/dev/null 2>&1; then
-        apk add idn
+        apk add libidn2
     else
         echo -e "${RED}Gagal memasang idn (paket manager tidak didukung).${NC}"
     fi
 fi
-if ! command -v idn >/dev/null 2>&1; then
-    echo -e "${RED}idn tidak tersedia, sertifikat untuk domain IDN mungkin gagal.${NC}"
+# Buat alias idn -> idn2 jika perlu (Amazon Linux menyediakan idn2)
+if [ ! -x /usr/local/bin/idn ] && command -v idn2 >/dev/null 2>&1; then
+    ln -sf "$(command -v idn2)" /usr/local/bin/idn
+fi
+if ! command -v idn >/dev/null 2>&1 && ! command -v idn2 >/dev/null 2>&1; then
+    echo -e "${RED}idn/idn2 tidak tersedia, sertifikat untuk domain IDN mungkin gagal.${NC}"
 else
-    echo -e "${GREEN}idn siap.${NC}"
+    echo -e "${GREEN}idn/idn2 siap.${NC}"
 fi
 
 echo -e "\n[*] Menerbitkan sertifikat SSL via acme.sh (Cloudflare DNS challenge)..."
