@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Snapshot sesi DNSTT dari journal natssh-dnstt + counter socket sshd-session.
+"""Snapshot sesi SlowDNS dari jejak sshd + journal slowdns.
 
-Dipanggil cron tiap menit:  dnstt_sessions.py snapshot
-Menyimpan state ke logs/dnstt_sessions.jsonl (satu baris JSON per sesi).
+Binary SlowDNS tidak mencatat 'begin/end session', jadi sesi diambil dari
+autentikasi sshd (user, IP, waktu) dan proses sshd yang masih hidup.
+Dipanggil cron tiap menit: slowdns_sessions.py snapshot
+Menyimpan state ke logs/slowdns_sessions.jsonl (satu baris JSON per sesi).
 """
 import datetime
 import json
 import os
 import re
 import subprocess
-import sys
 import time
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+STATE = os.path.join(BASE, "logs", "slowdns_sessions.jsonl")
+UNIT = "slowdns"
+WINDOW = "-120min"
+KEEP = 500
 
 
 def is_jualan(user):
@@ -24,10 +29,6 @@ def is_jualan(user):
     except OSError:
         pass
     return False
-STATE = os.path.join(BASE, "logs", "dnstt_sessions.jsonl")
-UNIT = "natssh-dnstt"
-WINDOW = "-120min"
-KEEP = 500
 
 
 def run(cmd):
@@ -42,7 +43,6 @@ def run(cmd):
 
 def parse_ts(s):
     try:
-        # Python 3.9 belum menerima "+0000" (tanpa titik dua)
         if len(s) >= 5 and s[-5] in "+-" and s[-4:].isdigit():
             s = s[:-2] + ":" + s[-2:]
         return datetime.datetime.fromisoformat(s).timestamp()
@@ -50,53 +50,21 @@ def parse_ts(s):
         return None
 
 
-def read_journal():
+def slowdns_events():
     out = run(["journalctl", "-u", UNIT, "--since", WINDOW,
                "--no-pager", "-o", "short-iso"])
-    begins, ends, streams = {}, {}, {}
+    events = []
     for line in out.splitlines():
         parts = line.split(" ", 1)
         if len(parts) < 2:
             continue
         ts = parse_ts(parts[0])
-        if ts is None:
-            continue
-        msg = parts[1]
-        m = re.search(r"begin session ([0-9a-f]{8})", msg)
-        if m:
-            begins[m.group(1)] = ts
-            continue
-        m = re.search(r"end session ([0-9a-f]{8})", msg)
-        if m:
-            ends[m.group(1)] = ts
-            continue
-        m = re.search(r"begin stream ([0-9a-f]{8}):\d+", msg)
-        if m:
-            streams[m.group(1)] = ts
-    return begins, ends, streams
+        if ts is not None and "DNS mode" in parts[1]:
+            events.append((ts, parts[1].strip()))
+    return events
 
 
-def sshd_sessions():
-    out = run(["ps", "-eo", "user:40=,pid=,lstart=,comm="])
-    res = {}
-    for line in out.splitlines():
-        p = line.split()
-        if len(p) < 8:
-            continue
-        user, pid, comm = p[0], p[1], p[-1]
-        if user == "root" or not comm.startswith("sshd") or not is_jualan(user):
-            continue
-        lstart = " ".join(p[2:-1])
-        try:
-            dt = datetime.datetime.strptime(lstart, "%a %b %d %H:%M:%S %Y")
-            res[pid] = {"user": user, "start": dt.timestamp()}
-        except Exception:
-            pass
-    return res
-
-
-def sshd_auth_users():
-    """Password Accepted dari journal sshd -> (epoch, user)."""
+def sshd_auth():
     out = run(["journalctl", "-u", "sshd", "--since", WINDOW,
                "--no-pager", "-o", "short-iso"])
     events = []
@@ -107,10 +75,28 @@ def sshd_auth_users():
         ts = parse_ts(parts[0])
         if ts is None:
             continue
-        m = re.search(r"Accepted password for (\S+) from", parts[1])
+        m = re.search(r"Accepted (?:password|publickey) for (\S+) from (\S+)", parts[1])
         if m and is_jualan(m.group(1)):
-            events.append((ts, m.group(1)))
+            events.append((ts, m.group(1), m.group(2)))
     return events
+
+
+def sshd_procs():
+    out = run(["ps", "-eo", "user:40=,pid=,lstart=,comm="])
+    res = {}
+    for line in out.splitlines():
+        p = line.split()
+        if len(p) < 8:
+            continue
+        user, pid, comm = p[0], p[1], p[-1]
+        if user == "root" or not comm.startswith("sshd") or not is_jualan(user):
+            continue
+        try:
+            dt = datetime.datetime.strptime(" ".join(p[2:-1]), "%a %b %d %H:%M:%S %Y")
+            res[pid] = {"user": user, "start": dt.timestamp()}
+        except Exception:
+            pass
+    return res
 
 
 def socket_bytes(procs):
@@ -154,67 +140,49 @@ def save(recs):
 
 
 def main():
-    begins, ends, streams = read_journal()
-    procs = sshd_sessions()
+    events = slowdns_events()
+    auth = sshd_auth()
+    procs = sshd_procs()
     totals = socket_bytes(procs)
 
-    used, stream_pid = set(), {}
-    for sid, t in streams.items():
-        cand = []
-        for pid, info in procs.items():
-            if pid in used:
-                continue
-            delta = t - info["start"]
-            if -2 <= delta <= 10:
-                cand.append((abs(delta), pid))
-        if cand:
-            cand.sort()
-            pid = cand[0][1]
-            used.add(pid)
-            stream_pid[sid] = pid
-
-    auth = sshd_auth_users()
-    stream_user = {}
-    for sid, t in streams.items():
-        cand = []
-        for at, user in auth:
-            delta = t - at
-            if -2 <= delta <= 10:
-                cand.append((abs(delta), user))
-        if cand:
-            cand.sort()
-            stream_user[sid] = cand[0][1]
-
     recs = load()
-    for sid, t in begins.items():
+    for ts, user, ip in auth:
+        sid = "%s@%s@%d" % (user, ip, int(ts))
         if sid in recs:
             continue
-        pid = stream_pid.get(sid)
         recs[sid] = {
             "session": sid,
-            "user": stream_user.get(sid) or (procs[pid]["user"] if pid else "?"),
-            "start": t,
+            "user": user,
+            "ip": ip,
+            "start": ts,
             "end": None,
             "up": 0,
             "down": 0,
             "status": "live",
         }
 
-    for sid, r in recs.items():
-        if r.get("user") in (None, "?") and sid in stream_user:
-            r["user"] = stream_user[sid]
-        pid = stream_pid.get(sid)
-        if pid and r.get("status") == "live":
-            b = totals[pid]
-            r["up"] = b["up"]
-            r["down"] = b["down"]
-        if sid in ends:
-            r["end"] = ends[sid]
+    used = set()
+    for pid, info in procs.items():
+        cand = [r for r in recs.values()
+                if r.get("status") == "live" and r.get("user") == info["user"]
+                and r["session"] not in used]
+        if not cand:
+            continue
+        r = sorted(cand, key=lambda x: abs(x["start"] - info["start"]))[0]
+        used.add(r["session"])
+        b = totals[pid]
+        r["up"] = b["up"]
+        r["down"] = b["down"]
+
+    for r in recs.values():
+        if r.get("status") == "live" and r["session"] not in used:
+            r["end"] = int(time.time())
             r["status"] = "done"
 
     save(recs)
     live = sum(1 for r in recs.values() if r.get("status") == "live")
-    print("dnstt_sessions: %d sesi, %d live" % (len(recs), live))
+    print("slowdns_sessions: %d sesi, %d live, %d event service" %
+          (len(recs), live, len(events)))
 
 
 if __name__ == "__main__":
