@@ -852,13 +852,13 @@ echo -e "${GREEN}Perintah 'natssh' telah dibuat. Ketik 'natssh' untuk membuka me
 INSTALL_SUKSES=1
 rm -f "$DIR/config/.env.bak"
 
-echo -e "\n[*] DNSTT server (opsional)..."
+echo -e "\n[*] SlowDNS server (opsional)..."
 if [ ! -f "$DIR/slowdns.sh" ]; then
     wget -qO "$DIR/slowdns.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns.sh
     [ -s "$DIR/slowdns.sh" ] && chmod +x "$DIR/slowdns.sh"
 fi
-read -p "Install DNSTT server juga? (y/N): " install_dnstt
-if [[ "$install_dnstt" =~ ^[Yy]$ ]]; then
+read -p "Install SlowDNS server juga? (y/N): " install_slowdns
+if [[ "$install_slowdns" =~ ^[Yy]$ ]]; then
     if [ -x "$DIR/slowdns.sh" ]; then
         bash "$DIR/slowdns.sh" "$ssl_domain"
     else
