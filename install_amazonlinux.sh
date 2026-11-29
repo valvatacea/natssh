@@ -354,6 +354,12 @@ echo -e "\n[*] Menginstal dependensi build badvpn-udpgw..."
 dnf makecache -y >/dev/null 2>&1
 dnf install -y gcc gcc-c++ make cmake git >/dev/null 2>&1
 
+# tc (iproute-tc) dipakai apply_speed.sh untuk HTB/TBF + ifb
+dnf install -y iproute-tc >/dev/null 2>&1
+if ! command -v tc >/dev/null 2>&1; then
+    echo -e "${RED}Gagal memasang tc (iproute-tc). Speed limit tidak akan bekerja.${NC}"
+fi
+
 echo -e "\n[*] Mengunduh dan build badvpn-udpgw..."
 rm -rf /tmp/badvpn-build
 git clone --depth 1 https://github.com/ambrop72/badvpn.git /tmp/badvpn-build >/dev/null 2>&1

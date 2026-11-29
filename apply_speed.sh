@@ -93,18 +93,18 @@ fi
 CF_IPS=$(cat "$CF_CACHE" 2>/dev/null)
 CFRONT_IPS=$(cat "$CFRONT_CACHE" 2>/dev/null)
 
-# --- Re-apply tc (rest of original script) ---
-# cleanup ingress + ifb0 (root qdisc akan di-replace, tidak perlu del)
+# --- Re-apply tc (hapus state lama dulu supaya idempoten) ---
 tc qdisc del dev $IFACE ingress 2>/dev/null
+tc qdisc del dev $IFACE root 2>/dev/null
 ip link set dev ifb0 down 2>/dev/null
 ip link del ifb0 2>/dev/null
 
 # egress qdisc (replace = atomik, tidak ada gap)
-tc qdisc replace dev $IFACE root handle 1: htb default 30 r2q 1000 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal root qdisc eth0" >> /root/natssh/logs/apply_speed.log
-tc class add dev $IFACE parent 1: classid 1:1 htb rate 1000mbit ceil 1000mbit 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:1 eth0" >> /root/natssh/logs/apply_speed.log
-tc class add dev $IFACE parent 1:1 classid 1:10 htb rate $UP_CF ceil $UP_CF prio 1 burst 32k 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:10 eth0" >> /root/natssh/logs/apply_speed.log
-tc class add dev $IFACE parent 1:1 classid 1:20 htb rate $UP_CFRONT ceil $UP_CFRONT prio 1 burst 32k 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:20 eth0" >> /root/natssh/logs/apply_speed.log
-tc class add dev $IFACE parent 1:1 classid 1:30 htb rate 1000mbit ceil 1000mbit prio 2 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:30 eth0" >> /root/natssh/logs/apply_speed.log
+tc qdisc add dev $IFACE root handle 1: htb default 30 r2q 1000 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal root qdisc $IFACE" >> /root/natssh/logs/apply_speed.log
+tc class add dev $IFACE parent 1: classid 1:1 htb rate 1000mbit ceil 1000mbit 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:1 $IFACE" >> /root/natssh/logs/apply_speed.log
+tc class add dev $IFACE parent 1:1 classid 1:10 htb rate $UP_CF ceil $UP_CF prio 1 burst 32k 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:10 $IFACE" >> /root/natssh/logs/apply_speed.log
+tc class add dev $IFACE parent 1:1 classid 1:20 htb rate $UP_CFRONT ceil $UP_CFRONT prio 1 burst 32k 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:20 $IFACE" >> /root/natssh/logs/apply_speed.log
+tc class add dev $IFACE parent 1:1 classid 1:30 htb rate 1000mbit ceil 1000mbit prio 2 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:30 $IFACE" >> /root/natssh/logs/apply_speed.log
 tc qdisc add dev $IFACE parent 1:10 handle 10: fq_codel 2>> /root/natssh/logs/apply_speed.log || true
 tc qdisc add dev $IFACE parent 1:20 handle 20: fq_codel 2>> /root/natssh/logs/apply_speed.log || true
 tc qdisc add dev $IFACE parent 1:30 handle 30: fq_codel 2>> /root/natssh/logs/apply_speed.log || true
@@ -132,7 +132,7 @@ for ip in $CFRONT_IPS; do
 done
 
 # ifb qdisc
-tc qdisc replace dev ifb0 root handle 1: htb default 30 r2q 1000 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal root qdisc ifb0" >> /root/natssh/logs/apply_speed.log
+tc qdisc add dev ifb0 root handle 1: htb default 30 r2q 1000 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal root qdisc ifb0" >> /root/natssh/logs/apply_speed.log
 tc class add dev ifb0 parent 1: classid 1:1 htb rate 1000mbit ceil 1000mbit 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:1 ifb0" >> /root/natssh/logs/apply_speed.log
 tc class add dev ifb0 parent 1:1 classid 1:10 htb rate $DOWN_CF ceil $DOWN_CF prio 1 burst 32k 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:10 ifb0" >> /root/natssh/logs/apply_speed.log
 tc class add dev ifb0 parent 1:1 classid 1:20 htb rate $DOWN_CFRONT ceil $DOWN_CFRONT prio 1 burst 32k 2>> /root/natssh/logs/apply_speed.log || echo "$(date '+%Y-%m-%d %H:%M:%S') - apply_speed: gagal class 1:20 ifb0" >> /root/natssh/logs/apply_speed.log
