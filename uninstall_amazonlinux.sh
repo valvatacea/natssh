@@ -44,7 +44,11 @@ systemctl stop natssh-dnstt.service 2>/dev/null
 systemctl disable natssh-dnstt.service 2>/dev/null
 rm -f /etc/systemd/system/natssh-dnstt.service
 systemctl daemon-reload
-echo -e "${GREEN}Service natssh-dnstt dihapus.${NC}"
+systemctl stop slowdns.service 2>/dev/null || true
+systemctl disable slowdns.service 2>/dev/null || true
+rm -f /etc/systemd/system/slowdns.service
+systemctl daemon-reload 2>/dev/null || true
+echo -e "${GREEN}Service natssh-dnstt dan slowdns dihapus.${NC}"
 
 echo -e "\n[*] Menghapus binary badvpn-udpgw & dnstt..."
 rm -f /usr/local/bin/badvpn-udpgw
@@ -52,13 +56,23 @@ rm -f /usr/local/bin/dnstt-server
 rm -rf /tmp/badvpn-build /tmp/dnstt-build
 echo -e "${GREEN}Binary dihapus.${NC}"
 
+IFACE="${IFACE:-$(ip -o -4 route show to default 2>/dev/null | awk '{print $5; exit}')}"
+if [ -n "$IFACE" ] && command -v iptables >/dev/null 2>&1; then
+    if iptables -w 5 -t nat -C PREROUTING -i "$IFACE" -p udp --dport 53 -j REDIRECT --to-port 5300 2>/dev/null; then
+        iptables -w 5 -t nat -D PREROUTING -i "$IFACE" -p udp --dport 53 -j REDIRECT --to-port 5300 2>/dev/null || true
+    fi
+    iptables -w 5 -D INPUT -p udp --dport 53 -j ACCEPT 2>/dev/null || true
+    iptables -w 5 -D INPUT -p udp --dport 5300 -j ACCEPT 2>/dev/null || true
+    echo -e "${GREEN}Aturan redirect UDP 53 lama dihapus.${NC}"
+fi
+
 echo -e "\n[*] Membersihkan konfigurasi Nginx natssh..."
 systemctl stop nginx 2>/dev/null || true
 rm -f /etc/nginx/sites-enabled/natssh-ws /etc/nginx/sites-available/natssh-ws
 rm -f /etc/nginx/conf.d/cdn-label.conf
 rm -f /etc/nginx/stream.conf
 rm -f /etc/nginx/stream.d/ssh_direct.conf
-rm -f /etc/nginx/stream.d/dnstt.conf
+rm -f /etc/nginx/stream.d/sni.conf
 sed -i '/include \/etc\/nginx\/stream\.conf;/d' /etc/nginx/nginx.conf 2>/dev/null || true
 rm -f /etc/nginx/ssl/natssh.pem /etc/nginx/ssl/natssh_key.pem /etc/nginx/ssl/natssh_fullchain.pem /etc/nginx/ssl/natssh.crt /etc/nginx/ssl/natssh.key
 if systemctl is-active --quiet nginx 2>/dev/null; then
@@ -74,7 +88,7 @@ echo -e "${YELLOW}Package nginx dipertahankan (berguna untuk 3x-ui/reverse proxy
 echo -e "\n[*] Membersihkan crontab natssh..."
 crontab_l=$(crontab -l 2>/dev/null)
 crontab_tmp=$(mktemp)
-echo "$crontab_l" | grep -v "unsuspend.sh" | grep -v "autobackup.sh" | grep -v "apply_speed.sh" | grep -v "generate_cdn_geo.sh" | grep -v "systemctl.*restart.*natssh-ws" | grep -v "systemctl.*restart.*natssh-udpgw" | grep -v "systemctl.*restart.*nginx" | grep -v "sess_audit" | grep -v "autokill.sh" | grep -v "acme.sh --cron" > "$crontab_tmp" || true
+echo "$crontab_l" | grep -v "unsuspend.sh" | grep -v "autobackup.sh" | grep -v "apply_speed.sh" | grep -v "generate_cdn_geo.sh" | grep -v "systemctl.*restart.*natssh-ws" | grep -v "systemctl.*restart.*natssh-udpgw" | grep -v "systemctl.*restart.*nginx" | grep -v "sess_audit" | grep -v "dnstt_sessions" | grep -v "slowdns_sessions" | grep -v "autokill.sh" | grep -v "acme.sh --cron" > "$crontab_tmp" || true
 if [ -s "$crontab_tmp" ]; then
     crontab "$crontab_tmp"
 else
@@ -101,7 +115,7 @@ if [[ "$hapus_file" =~ ^[Yy]$ ]]; then
     rm -f "$DIR/menu.sh" "$DIR/ws.py" "$DIR/autokill.sh" "$DIR/natssh.sh" "$DIR/natssh_amazonlinux.sh" "$DIR/slowdns.sh" "$DIR/slowdns_amazonlinux.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/uninstall_amazonlinux.sh" "$DIR/promo_rotate.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/generate_cdn_geo.sh" "$DIR/apply_speed.sh" "$DIR/unsuspend.sh"
     read -p "Hapus juga data (logs, config, banners, limits, dnstt, .acme.sh)? (y/N): " hapus_data
     if [[ "$hapus_data" =~ ^[Yy]$ ]]; then
-        rm -rf "$DIR/banners" "$DIR/logs" "$DIR/limits" "$DIR/dnstt" "$DIR/suspended"
+        rm -rf "$DIR/banners" "$DIR/logs" "$DIR/limits" "$DIR/dnstt" "$DIR/slowdns" "$DIR/suspended"
         rm -f "$DIR/config/host.conf" "$DIR/config/port.conf" "$DIR/config/ip.conf" "$DIR/config/hide_ip.conf" "$DIR/config/suspend_minutes.conf" "$DIR/config/cdn_geo.conf" "$DIR/config/cf_ips.cache" "$DIR/config/cfront_ips.cache" "$DIR/config/host_cf.conf" "$DIR/config/.env" "$DIR/config/promo"
         echo -e "${GREEN}Data natssh terhapus (acme.sh/.acme.sh dipertahankan).${NC}"
     else
