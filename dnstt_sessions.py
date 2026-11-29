@@ -31,6 +31,9 @@ def run(cmd):
 
 def parse_ts(s):
     try:
+        # Python 3.9 belum menerima "+0000" (tanpa titik dua)
+        if len(s) >= 5 and s[-5] in "+-" and s[-4:].isdigit():
+            s = s[:-2] + ":" + s[-2:]
         return datetime.datetime.fromisoformat(s).timestamp()
     except Exception:
         return None
@@ -79,6 +82,24 @@ def sshd_sessions():
         except Exception:
             pass
     return res
+
+
+def sshd_auth_users():
+    """Password Accepted dari journal sshd -> (epoch, user)."""
+    out = run(["journalctl", "-u", "sshd", "--since", WINDOW,
+               "--no-pager", "-o", "short-iso"])
+    events = []
+    for line in out.splitlines():
+        parts = line.split(" ", 1)
+        if len(parts) < 2:
+            continue
+        ts = parse_ts(parts[0])
+        if ts is None:
+            continue
+        m = re.search(r"Accepted password for (\S+) from", parts[1])
+        if m:
+            events.append((ts, m.group(1)))
+    return events
 
 
 def socket_bytes(procs):
@@ -141,6 +162,18 @@ def main():
             used.add(pid)
             stream_pid[sid] = pid
 
+    auth = sshd_auth_users()
+    stream_user = {}
+    for sid, t in streams.items():
+        cand = []
+        for at, user in auth:
+            delta = t - at
+            if -2 <= delta <= 10:
+                cand.append((abs(delta), user))
+        if cand:
+            cand.sort()
+            stream_user[sid] = cand[0][1]
+
     recs = load()
     for sid, t in begins.items():
         if sid in recs:
@@ -148,7 +181,7 @@ def main():
         pid = stream_pid.get(sid)
         recs[sid] = {
             "session": sid,
-            "user": procs[pid]["user"] if pid else "?",
+            "user": stream_user.get(sid) or (procs[pid]["user"] if pid else "?"),
             "start": t,
             "end": None,
             "up": 0,
@@ -157,6 +190,8 @@ def main():
         }
 
     for sid, r in recs.items():
+        if r.get("user") in (None, "?") and sid in stream_user:
+            r["user"] = stream_user[sid]
         pid = stream_pid.get(sid)
         if pid and r.get("status") == "live":
             b = totals[pid]

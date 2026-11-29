@@ -30,8 +30,10 @@ def main():
     except (OSError, ValueError):
         pass
 
+    # Sesi tanpa auth (preauth timeout) ditampilkan sebagai informasi ringkas saja
+    rows = [r for r in rows if r.get("user") not in (None, "?")]
     if not rows:
-        print("Belum ada sesi DNSTT yang tercatat.")
+        print("Belum ada sesi DNSTT yang berhasil login.")
         return
 
     groups = {}
