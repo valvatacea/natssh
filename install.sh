@@ -524,6 +524,16 @@ if [ -n "${CF_Key}" ]; then
     echo -e "${GREEN}Cloudflare API Key + Email disimpan ke config/.env${NC}"
 fi
 
+if [ -z "${CF_Token}" ] && [ -n "${CF_Key}" ] && [ -z "${CF_Email}" ]; then
+    echo -e "${YELLOW}CF_Key terisi tetapi CF_Email kosong.${NC}"
+    read -p "Masukkan Cloudflare Account Email: " CF_Email
+    if ! email_acme_valid "$CF_Email"; then
+        echo -e "${RED}Email Cloudflare tidak valid. Instalasi dibatalkan.${NC}"; exit 1
+    fi
+    env_set "CF_Email" "$CF_Email"
+    export CF_Email="$CF_Email"
+fi
+
 if [ -z "$CF_Token" ] && [ -z "${CF_Key}" ]; then
     echo -e "${RED}Kredensial Cloudflare tidak diisi. Instalasi dibatalkan.${NC}"; exit 1
 fi
