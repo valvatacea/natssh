@@ -511,7 +511,7 @@ echo -e "\n[*] Menerbitkan sertifikat SSL via acme.sh (Cloudflare DNS challenge)
     --cert-file /etc/nginx/ssl/natssh.pem \
     --key-file /etc/nginx/ssl/natssh_key.pem \
     --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
-    --reloadcmd "systemctl reload nginx || systemctl start nginx || true" || {
+    --reloadcmd "systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx || true" || {
     echo -e "${RED}Gagal menerbitkan sertifikat SSL.${NC}"; exit 1
     }
 

@@ -1062,7 +1062,7 @@ restore_config() {
                 sed -i "s/^    listen [0-9]* ssl;/    listen ${nginx_reverse} ssl;/" /etc/nginx/sites-enabled/natssh-ws
             fi
             if nginx -t >/dev/null 2>&1; then
-                systemctl reload nginx
+                systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx
             else
                 echo -e "${RED}Konfigurasi nginx gagal diuji. Periksa /etc/nginx/sites-enabled/natssh-ws${NC}"
             fi
@@ -1230,7 +1230,7 @@ conf_port() {
             sed -i "s/^NATSSH_WS_PORT=.*/NATSSH_WS_PORT=$cur_port/" "${DIR}/config/.env"
             if [ -f "$ngconf" ]; then
                 sed -i "s|proxy_pass http://127.0.0.1:[0-9]*;|proxy_pass http://127.0.0.1:$cur_port;|" "$ngconf"
-                nginx -t >/dev/null 2>&1 && systemctl reload nginx
+                nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }
             fi
             muat_env
             pause
@@ -1246,7 +1246,7 @@ conf_port() {
         if systemctl is-active --quiet natssh-ws; then
             echo -e "${GREEN}SUKSES! WebSocket kini di port $new_port.${NC}"
             if [ -f "$ngconf" ]; then
-                if systemctl reload nginx; then
+                if { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }; then
                     echo -e "${GREEN}Nginx di-reload (proxy $new_port).${NC}"
                 else
                     echo -e "${RED}Nginx gagal reload! Cek: journalctl -u nginx -n 20${NC}"
@@ -1258,7 +1258,7 @@ conf_port() {
             sed -i "s/^NATSSH_WS_PORT=.*/NATSSH_WS_PORT=$cur_port/" "${DIR}/config/.env"
             if [ -f "$ngconf" ]; then
                 sed -i "s|proxy_pass http://127.0.0.1:[0-9]*;|proxy_pass http://127.0.0.1:$cur_port;|" "$ngconf"
-                nginx -t >/dev/null 2>&1 && systemctl reload nginx
+                nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }
             fi
             muat_env
             systemctl daemon-reload
@@ -2734,7 +2734,7 @@ conf_port_direct() {
         sed -i "s/^NATSSH_SSH_DIRECT_PORT=.*/NATSSH_SSH_DIRECT_PORT=$cur_port/" "${DIR}/config/.env"
         if [ -f "$stconf" ]; then
             sed -i "s|proxy_pass 127.0.0.1:[0-9]*;|proxy_pass 127.0.0.1:$cur_port;|" "$stconf"
-            nginx -t >/dev/null 2>&1 && systemctl reload nginx
+            nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }
         fi
         muat_env
         pause
@@ -2749,7 +2749,7 @@ conf_port_direct() {
     if systemctl is-active --quiet natssh-ws; then
         echo -e "${GREEN}SUKSES! SSH Direct kini di port $new_port.${NC}"
         if [ -f "$stconf" ]; then
-            if systemctl reload nginx; then
+            if { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }; then
                 echo -e "${GREEN}Nginx Stream di-reload (proxy $new_port).${NC}"
             else
                 echo -e "${RED}Nginx gagal reload! Cek: journalctl -u nginx -n 20${NC}"
@@ -2761,7 +2761,7 @@ conf_port_direct() {
         sed -i "s/^NATSSH_SSH_DIRECT_PORT=.*/NATSSH_SSH_DIRECT_PORT=$cur_port/" "${DIR}/config/.env"
         if [ -f "$stconf" ]; then
             sed -i "s|proxy_pass 127.0.0.1:[0-9]*;|proxy_pass 127.0.0.1:$cur_port;|" "$stconf"
-            nginx -t >/dev/null 2>&1 && systemctl reload nginx
+            nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }
         fi
         muat_env
         systemctl daemon-reload 2>/dev/null
@@ -2916,7 +2916,7 @@ PY
                     pause
                     return
                 fi
-                systemctl reload nginx
+                systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx
                 sleep 1
                 if ss -tln | grep -q ":$new_port "; then
                     echo -e "${RED}Port $new_port masih dipakai proses lain. Batal.${NC}"
@@ -3590,7 +3590,7 @@ terbitkan_ulang_sertifikat() {
         --cert-file /etc/nginx/ssl/natssh.pem \
         --key-file /etc/nginx/ssl/natssh_key.pem \
         --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
-        --reloadcmd "systemctl reload nginx || systemctl start nginx || true" || {
+        --reloadcmd "systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx || true" || {
         echo -e "${RED}Gagal menerbitkan sertifikat SSL. Sertifikat lama tetap dipakai.${NC}"
         return 1
     }
