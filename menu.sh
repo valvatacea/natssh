@@ -3616,6 +3616,17 @@ terbitkan_ulang_sertifikat() {
     fi
     muat_env
 
+    if [ -z "${CF_Token}" ] && [ -n "${CF_Key}" ] && [ -z "${CF_Email}" ]; then
+        echo -e "${YELLOW}CF_Key terisi tetapi CF_Email kosong.${NC}"
+        read -p "Masukkan Cloudflare Account Email: " CF_Email
+        if ! email_acme_valid "$CF_Email"; then
+            echo -e "${RED}Email Cloudflare tidak valid. Terbit ulang dibatalkan.${NC}"
+            return 1
+        fi
+        env_set "CF_Email" "$CF_Email"
+        muat_env
+    fi
+
     if [ -z "$CF_Token" ] && [ -z "${CF_Key}" ]; then
         echo -e "${RED}Kredensial Cloudflare tidak diisi. Terbit ulang sertifikat dibatalkan.${NC}"
         return 1
