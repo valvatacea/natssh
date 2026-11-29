@@ -382,12 +382,12 @@ fi
 
 mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/conf.d
 # Amazon Linux default nginx.conf biasanya tidak include sites-enabled/* (layout Debian).
-# Tambahkan via conf.d agar symlink sites-enabled terbaca.
+# Tambahkan include langsung di nginx.conf (bukan via conf.d) agar tidak duplikat.
 if ! grep -q 'sites-enabled' /etc/nginx/nginx.conf 2>/dev/null; then
-    if [ ! -f /etc/nginx/conf.d/natssh-sites.conf ]; then
-        printf 'include /etc/nginx/sites-enabled/*;\n' > /etc/nginx/conf.d/natssh-sites.conf
-    fi
+    sed -i '/include \/etc\/nginx\/conf.d\/\*.conf;/a include /etc/nginx/sites-enabled/*;' /etc/nginx/nginx.conf
 fi
+# Hapus file include lama (dari versi sebelumnya) agar tidak dobel
+rm -f /etc/nginx/conf.d/natssh-sites.conf
 
 rm -f /etc/nginx/sites-enabled/default
 
