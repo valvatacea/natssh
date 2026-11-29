@@ -18,6 +18,12 @@ promo.log
 pending_sess.json
 config/cdn_geo.conf
 
+# runtime slowdns (isi key & env, jangan commit)
+slowdns/
+
+# runtime log (jangan commit)
+logs/
+
 # secrets / local env
 config/.env
 config/.env.*

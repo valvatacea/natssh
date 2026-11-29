@@ -37,10 +37,30 @@ rm -f /etc/systemd/system/natssh-udpgw@.service
 systemctl daemon-reload
 echo -e "${GREEN}Service natssh-udpgw berhasil dihapus.${NC}"
 
-echo -e "\\n[*] Menghapus binary badvpn-udpgw..."
+echo -e "\n[*] Menghapus binary badvpn-udpgw..."
 rm -f /usr/local/bin/badvpn-udpgw
 rm -rf /tmp/badvpn-build
 echo -e "${GREEN}Binary badvpn-udpgw berhasil dihapus.${NC}"
+
+echo -e "\n[*] Membersihkan sisa DNSTT / SlowDNS..."
+systemctl stop natssh-dnstt.service 2>/dev/null || true
+systemctl disable natssh-dnstt.service 2>/dev/null || true
+rm -f /etc/systemd/system/natssh-dnstt.service
+systemctl stop slowdns.service 2>/dev/null || true
+systemctl disable slowdns.service 2>/dev/null || true
+rm -f /etc/systemd/system/slowdns.service
+systemctl daemon-reload 2>/dev/null || true
+IFACE="${IFACE:-$(ip -o -4 route show to default 2>/dev/null | awk '{print $5; exit}')}"
+if [ -n "$IFACE" ] && command -v iptables >/dev/null 2>&1; then
+    if iptables -w 5 -t nat -C PREROUTING -i "$IFACE" -p udp --dport 53 -j REDIRECT --to-port 5300 2>/dev/null; then
+        iptables -w 5 -t nat -D PREROUTING -i "$IFACE" -p udp --dport 53 -j REDIRECT --to-port 5300 2>/dev/null || true
+    fi
+    iptables -w 5 -D INPUT -p udp --dport 53 -j ACCEPT 2>/dev/null || true
+    iptables -w 5 -D INPUT -p udp --dport 5300 -j ACCEPT 2>/dev/null || true
+fi
+rm -f /usr/local/bin/dnstt-server
+rm -f /etc/nginx/stream.d/dnstt.conf /etc/nginx/stream.d/sni.conf
+echo -e "${GREEN}Sisa DNSTT / SlowDNS dibersihkan.${NC}"
 
 echo -e "\n[*] Menghentikan dan menghapus Service nginx..."
 systemctl stop nginx.service 2>/dev/null
@@ -78,7 +98,7 @@ echo -e "${GREEN}Konfigurasi Nginx Stream dibersihkan.${NC}"
 echo -e "\n[*] Membersihkan crontab..."
 crontab_l=$(crontab -l 2>/dev/null)
 crontab_tmp=$(mktemp)
-echo "$crontab_l" | grep -v "unsuspend.sh" | grep -v "autobackup.sh" | grep -v "apply_speed.sh" | grep -v "generate_cdn_geo.sh" | grep -v "systemctl.*restart.*natssh-ws" | grep -v "systemctl.*restart.*natssh-udpgw" | grep -v "systemctl.*restart.*nginx" | grep -v "sess_audit" | grep -v "autokill.sh" | grep -v "acme.sh --cron" > "$crontab_tmp" || true
+echo "$crontab_l" | grep -v "unsuspend.sh" | grep -v "autobackup.sh" | grep -v "apply_speed.sh" | grep -v "generate_cdn_geo.sh" | grep -v "systemctl.*restart.*natssh-ws" | grep -v "systemctl.*restart.*natssh-udpgw" | grep -v "systemctl.*restart.*nginx" | grep -v "sess_audit" | grep -v "dnstt_sessions" | grep -v "slowdns_sessions" | grep -v "autokill.sh" | grep -v "acme.sh --cron" > "$crontab_tmp" || true
 if [ -s "$crontab_tmp" ]; then
     crontab "$crontab_tmp"
 else
@@ -114,9 +134,9 @@ rm -f /usr/local/bin/natssh
 echo -e "${GREEN}Perintah 'natssh' dihapus.${NC}"
 
 echo -e "\n[*] Menghapus file skrip..."
-read -p "Apakah Anda ingin menghapus file menu.sh, ws.py, autokill.sh, dan install.sh? (y/n): " hapus_file
+read -p "Apakah Anda ingin menghapus file menu.sh, ws.py, autokill.sh, dan natssh.sh? (y/n): " hapus_file
 if [[ "$hapus_file" =~ ^[Yy]$ ]]; then
-    rm -f /root/natssh/menu.sh /root/natssh/ws.py /root/natssh/autokill.sh /root/natssh/install.sh /root/natssh/autokill_v2.sh /root/natssh/autobackup.sh /root/natssh/uninstall.sh /root/natssh/promo_rotate.sh /root/natssh/sess_audit.py /root/natssh/reap.py /root/natssh/audit_kill.py /root/natssh/ws_match.py /root/natssh/generate_cdn_geo.sh
+    rm -f /root/natssh/menu.sh /root/natssh/ws.py /root/natssh/autokill.sh /root/natssh/natssh.sh /root/natssh/natssh_amazonlinux.sh /root/natssh/slowdns.sh /root/natssh/slowdns_amazonlinux.sh /root/natssh/autokill_v2.sh /root/natssh/autobackup.sh /root/natssh/uninstall.sh /root/natssh/promo_rotate.sh /root/natssh/sess_audit.py /root/natssh/reap.py /root/natssh/audit_kill.py /root/natssh/ws_match.py /root/natssh/generate_cdn_geo.sh
     read -p "Hapus juga data (issue.net, ws.log, autokill.log, backup, slot banner, conf)? (y/N): " hapus_data
     if [[ "$hapus_data" =~ ^[Yy]$ ]]; then
         rm -f /etc/issue.net /root/natssh/logs/autokill.log /root/backup_akun_ssh.sh

@@ -140,9 +140,9 @@ akun_baru() {
                 template=$(cat "$card_template")
                 template=${template//\{domain\}/$host}
                 template=${template//\{domain_cf\}/$hostcf}
-                template=${template//\{dnstt_domain\}/${DNSTT_DOMAIN}}
-                template=${template//\{dnstt_ns\}/${DNSTT_NS}}
-                template=${template//\{dnstt_pubkey\}/${DNSTT_PUBKEY}}
+                template=${template//\{slowdns_domain\}/${SLOWDNS_DOMAIN}}
+                template=${template//\{slowdns_ns\}/${SLOWDNS_NS}}
+                template=${template//\{slowdns_pubkey\}/${SLOWDNS_PUBKEY}}
                 template=${template//\{cf_ports\}/$cf_ports}
                 template=${template//\{cf_front_ports\}/$cf_front_ports}
                 template=${template//\{udpgw_ports\}/${udpgw_ports:-7300}}
@@ -169,9 +169,9 @@ akun_baru() {
                 echo "================ DETAIL AKUN ================"
                 echo "Domain    : $host"
                 [ -n "$hostcf" ] && echo "Domain CF : $hostcf"
-                [ -n "${DNSTT_DOMAIN}" ] && echo "SlowDNS Domain: ${DNSTT_DOMAIN}"
-                [ -n "${DNSTT_NS}" ] && echo "NS            : ${DNSTT_NS}"
-                [ -n "${DNSTT_PUBKEY}" ] && echo "Public Key    : ${DNSTT_PUBKEY}"
+                [ -n "${SLOWDNS_DOMAIN}" ] && echo "SlowDNS Domain: ${SLOWDNS_DOMAIN}"
+                [ -n "${SLOWDNS_NS}" ] && echo "NS            : ${SLOWDNS_NS}"
+                [ -n "${SLOWDNS_PUBKEY}" ] && echo "Public Key    : ${SLOWDNS_PUBKEY}"
                 # Hide IP jika HIDE_IP = 1 (dari .env)
                 if [ "${HIDE_IP}" != "1" ]; then
                     echo "IP        : $ipaddr"
@@ -862,7 +862,7 @@ menu_monitor() {
         echo "4. Puncak Koneksi WebSocket (slot)"
         echo "5. Riwayat Akun (live + sesi)"
         echo "6. Status Sistem"
-        echo "7. Riwayat DNSTT"
+        echo "7. Riwayat SlowDNS"
         echo -e "${RED}0. Kembali ke Menu Utama${NC}"
         read -p "Pilih (0-7): " p || exit 0
         case $p in
@@ -872,7 +872,7 @@ menu_monitor() {
             4) ws_peak ;;
             5) ws_peruser ;;
             6) status_sistem ;;
-            7) python3 "$DIR/dnstt_match.py" ;;
+            7) python3 "$DIR/slowdns_match.py" ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}" ;;
         esac
@@ -1322,7 +1322,7 @@ conf_port() {
 # Ekstraksi root domain menggunakan Public Suffix List (unduh dari publicsuffix.org)
 conf_service() {
     if [ ! -f /etc/systemd/system/natssh-ws.service ]; then
-        echo -e "${RED}Service natssh-ws belum terpasang. Jalankan install.sh dulu.${NC}"
+        echo -e "${RED}Service natssh-ws belum terpasang. Jalankan natssh.sh dulu.${NC}"
         pause
         return
     fi
@@ -1416,7 +1416,7 @@ conf_service_direct() {
 
 conf_udpgw_service() {
     if ! systemctl list-unit-files 2>/dev/null | grep -q "natssh-udpgw@"; then
-        echo -e "${RED}Service natssh-udpgw belum terpasang. Jalankan install.sh dulu.${NC}"
+        echo -e "${RED}Service natssh-udpgw belum terpasang. Jalankan natssh.sh dulu.${NC}"
         pause
         return
     fi
@@ -1727,7 +1727,7 @@ conf_restart_schedule() {
     echo -e "${YELLOW}--- PENJADWALAN ---${NC}"
     echo ""
     # Tampilkan daftar cron restart aktif per layanan
-    for svc in natssh-ws natssh-udpgw nginx natssh-dnstt; do
+    for svc in natssh-ws natssh-udpgw nginx slowdns; do
         line=$(crontab -l 2>/dev/null | grep "systemctl.*restart.*${svc}" | head -1)
         if [ -n "$line" ]; then
             echo -e "  ${CYAN}${svc}${NC}: ${GREEN}AKTIF${NC} | ${line}"
@@ -1760,7 +1760,7 @@ conf_restart_schedule() {
     echo "4. apply_speed.sh (Refresh IP + limit speed)"
     echo "5. generate_cdn_geo.sh (Generate cdn_geo.conf)"
     echo "6. Atur Jadwal Reboot"
-    echo "7. natssh-dnstt (DNSTT Server)"
+    echo "7. slowdns (SlowDNS Server)"
     echo -e "${RED}0. Batal${NC}"
     read -p "Pilih (0-7): " p
     case $p in
@@ -1770,7 +1770,7 @@ conf_restart_schedule() {
         4) toggle_script_cron "apply_speed" "/root/natssh/apply_speed.sh" "Apply Speed Limit" ;;
         5) toggle_script_cron "generate_cdn_geo" "/root/natssh/generate_cdn_geo.sh" "Generate CDN Geo" ;;
         6) toggle_reboot_cron ;;
-        7) toggle_service_cron "natssh-dnstt" "/usr/bin/systemctl restart natssh-dnstt" "DNSTT Server" ;;
+        7) toggle_service_cron "slowdns" "/usr/bin/systemctl restart slowdns" "SlowDNS Server" ;;
         0) echo -e "${YELLOW}Dibatalkan.${NC};;
         *) echo -e "${RED}Pilihan tidak valid!${NC};;
     esac
@@ -2630,7 +2630,7 @@ conf_nginx_port() {
         return
     fi
     if [ ! -f "$conf_file" ]; then
-        echo -e "${YELLOW}File $conf_file tidak ditemukan. Membuat ulang dari template install.sh...${NC}"
+        echo -e "${YELLOW}File $conf_file tidak ditemukan. Membuat ulang dari template natssh.sh...${NC}"
         # Backend ws.py yang sedang berjalan (ambil dari log terakhir)
         ws_port=$(grep "mulai:" "$DIR/logs/ws.log" 2>/dev/null | tail -1 | sed -n 's/.*ws=\([0-9]*\).*/\1/p')
         if [ -z "$ws_port" ]; then
@@ -3038,7 +3038,7 @@ menu_conf() {
         echo -e "${CYAN}  -- Layanan --${NC}"
         printf "  %-3s %-46s\n" "3." "Kontrol SSH WS"
         printf "  %-3s %-46s\n" "4." "Kontrol SSH Direct"
-        printf "  %-3s %-46s\n" "5." "Kontrol DNSTT"
+        printf "  %-3s %-46s\n" "5." "Kontrol SlowDNS"
         printf "  %-3s %-46s\n" "6." "Kontrol UDPGW"
         printf "  %-3s %-46s\n" "7." "Kontrol Nginx"
         echo -e "${CYAN}  -- Batas --${NC}"
@@ -3057,7 +3057,7 @@ menu_conf() {
             2) conf_ip ;;
             3) conf_service ;;
             4) conf_service_direct ;;
-            5) conf_dnstt_control ;;
+            5) conf_slowdns_control ;;
             6) conf_udpgw_service ;;
             7) conf_nginx_service ;;
             8) conf_maxlogin ;;
@@ -3166,160 +3166,141 @@ conf_domain_cf_edit() {
 }
 
 
-conf_dnstt_domain_edit() {
-    # DNSTT Domain di kartu akun; DNSTT_DOMAIN di .env — target DNS record A
-    local cur=${DNSTT_DOMAIN}
-    echo -e "DNSTT Domain saat ini: ${YELLOW}${cur:-BELUM DIATUR (baris tak tampil di kartu)}${NC}"
-    read -p "DNSTT Domain baru (kosong = hapus, 0 = batal): " h
+conf_slowdns_domain_edit() {
+    # SlowDNS Domain di kartu akun; SLOWDNS_DOMAIN di .env — target DNS record A
+    local cur=${SLOWDNS_DOMAIN}
+    echo -e "SlowDNS Domain saat ini: ${YELLOW}${cur:-BELUM DIATUR (baris tak tampil di kartu)}${NC}"
+    read -p "SlowDNS Domain baru (kosong = hapus, 0 = batal): " h
     [ "$h" = "0" ] && { echo -e "${YELLOW}Dibatalkan.${NC}"; return; }
     if [ -z "$h" ]; then
         if [ -f "${DIR}/config/.env" ]; then
-            if grep -q "^DNSTT_DOMAIN=" "${DIR}/config/.env"; then
-                sed -i "/^DNSTT_DOMAIN=/d" "${DIR}/config/.env"
+            if grep -q "^SLOWDNS_DOMAIN=" "${DIR}/config/.env"; then
+                sed -i "/^SLOWDNS_DOMAIN=/d" "${DIR}/config/.env"
             fi
         fi
-        unset DNSTT_DOMAIN
+        unset SLOWDNS_DOMAIN
         muat_env
-        echo -e "${GREEN}DNSTT Domain dihapus — baris 'DNSTT Domain' tak tampil di kartu.${NC}"
+        echo -e "${GREEN}SlowDNS Domain dihapus — baris 'SlowDNS Domain' tak tampil di kartu.${NC}"
         echo -e "${YELLOW}Update DNS record A ke domain baru jika diperlukan.${NC}"
     elif ! [[ "$h" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
         echo -e "${RED}Gagal: format domain salah!${NC}"
     else
         if [ -f "${DIR}/config/.env" ]; then
-            if grep -q "^DNSTT_DOMAIN=" "${DIR}/config/.env"; then
-                sed -i "s|^DNSTT_DOMAIN=.*|DNSTT_DOMAIN=$h|" "${DIR}/config/.env"
+            if grep -q "^SLOWDNS_DOMAIN=" "${DIR}/config/.env"; then
+                sed -i "s|^SLOWDNS_DOMAIN=.*|SLOWDNS_DOMAIN=$h|" "${DIR}/config/.env"
             else
-                echo "DNSTT_DOMAIN=$h" >> "${DIR}/config/.env"
+                echo "SLOWDNS_DOMAIN=$h" >> "${DIR}/config/.env"
             fi
         else
-            echo "DNSTT_DOMAIN=$h" > "${DIR}/config/.env"
+            echo "SLOWDNS_DOMAIN=$h" > "${DIR}/config/.env"
         fi
         muat_env
-        echo -e "${GREEN}DNSTT Domain tersimpan: $h${NC}"
+        echo -e "${GREEN}SlowDNS Domain tersimpan: $h${NC}"
         echo -e "${YELLOW}Buat/update DNS record A: $h -> IP VPS.${NC}"
     fi
 }
 
-conf_dnstt_ns_edit() {
-    # DNSTT NS di kartu akun; DNSTT_NS di .env — wajib untuk service
-    local cur=${DNSTT_NS}
-    echo -e "DNSTT NS saat ini: ${YELLOW}${cur:-BELUM DIATUR}${NC}"
-    read -p "DNSTT NS baru (kosong = hapus/nonaktifkan service, 0 = batal): " h
+conf_slowdns_ns_edit() {
+    # SlowDNS NS di kartu akun; SLOWDNS_NS di .env — wajib untuk service
+    local cur=${SLOWDNS_NS}
+    echo -e "SlowDNS NS saat ini: ${YELLOW}${cur:-BELUM DIATUR}${NC}"
+    read -p "SlowDNS NS baru (kosong = hapus/nonaktifkan service, 0 = batal): " h
     [ "$h" = "0" ] && { echo -e "${YELLOW}Dibatalkan.${NC}"; return; }
     if [ -z "$h" ]; then
         if [ -f "${DIR}/config/.env" ]; then
-            if grep -q "^DNSTT_NS=" "${DIR}/config/.env"; then
-                sed -i "/^DNSTT_NS=/d" "${DIR}/config/.env"
+            if grep -q "^SLOWDNS_NS=" "${DIR}/config/.env"; then
+                sed -i "/^SLOWDNS_NS=/d" "${DIR}/config/.env"
             fi
         fi
-        unset DNSTT_NS
+        unset SLOWDNS_NS
         muat_env
-        systemctl stop natssh-dnstt >/dev/null 2>&1 || true
-        systemctl disable natssh-dnstt >/dev/null 2>&1 || true
-        rm -f /etc/systemd/system/natssh-dnstt.service
+        systemctl stop slowdns >/dev/null 2>&1 || true
+        systemctl disable slowdns >/dev/null 2>&1 || true
+        rm -f /etc/systemd/system/slowdns.service
         systemctl daemon-reload >/dev/null 2>&1 || true
-        echo -e "${YELLOW}DNSTT NS dihapus. Service natssh-dnstt dinonaktifkan.${NC}"
-        echo -e "${RED}Peringatan: DNSTT tidak akan berjalan tanpa NS.${NC}"
+        echo -e "${YELLOW}SlowDNS NS dihapus. Service slowdns dinonaktifkan.${NC}"
+        echo -e "${RED}Peringatan: SlowDNS tidak akan berjalan tanpa NS.${NC}"
     elif ! [[ "$h" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
         echo -e "${RED}Gagal: format NS salah!${NC}"
     else
         if [ -f "${DIR}/config/.env" ]; then
-            if grep -q "^DNSTT_NS=" "${DIR}/config/.env"; then
-                sed -i "s|^DNSTT_NS=.*|DNSTT_NS=$h|" "${DIR}/config/.env"
+            if grep -q "^SLOWDNS_NS=" "${DIR}/config/.env"; then
+                sed -i "s|^SLOWDNS_NS=.*|SLOWDNS_NS=$h|" "${DIR}/config/.env"
             else
-                echo "DNSTT_NS=$h" >> "${DIR}/config/.env"
+                echo "SLOWDNS_NS=$h" >> "${DIR}/config/.env"
             fi
         else
-            echo "DNSTT_NS=$h" > "${DIR}/config/.env"
+            echo "SLOWDNS_NS=$h" > "${DIR}/config/.env"
         fi
         muat_env
-        if [ -x /usr/local/bin/dnstt-server ] && [ -s "${DIR}/dnstt/server.key" ]; then
-            cat > /etc/systemd/system/natssh-dnstt.service <<EOF
-[Unit]
-Description=NATSSH DNSTT Server
-After=network.target
-
-[Service]
-Type=simple
-User=root
-WorkingDirectory=${DIR}/dnstt
-ExecStart=/usr/local/bin/dnstt-server -udp :5300 -privkey-file ${DIR}/dnstt/server.key ${DNSTT_NS} 127.0.0.1:22
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-EOF
-            systemctl daemon-reload
-            systemctl enable natssh-dnstt.service >/dev/null 2>&1
-            systemctl restart natssh-dnstt.service >/dev/null 2>&1
-            sleep 1
-            if systemctl is-active --quiet natssh-dnstt.service; then
-                echo -e "${GREEN}DNSTT NS tersimpan dan service aktif: $h${NC}"
+        if [ -x "${DIR}/slowdns/slowdns" ] && [ -s "${DIR}/slowdns/server.key" ]; then
+            systemctl restart slowdns >/dev/null 2>&1 || true
+            if systemctl is-active --quiet slowdns; then
+                echo -e "${GREEN}SlowDNS NS tersimpan dan service aktif: $h${NC}"
             else
-                echo -e "${RED}Service gagal start. Cek: journalctl -u natssh-dnstt -n 20${NC}"
+                echo -e "${RED}Service gagal start. Cek: journalctl -u slowdns -n 20${NC}"
             fi
         else
-            echo -e "${YELLOW}DNSTT binary/key belum ada. NS disimpan; install DNSTT dulu.${NC}"
+            echo -e "${YELLOW}SlowDNS binary/key belum ada. NS disimpan; install SlowDNS dulu.${NC}"
         fi
     fi
 }
 
-conf_dnstt_keypair_regenerate() {
-    # Regenerate keypair DNSTT, bukan edit pubkey bebas
-    if [ ! -x /usr/local/bin/dnstt-server ]; then
-        echo -e "${RED}Binary DNSTT belum terpasang.${NC}"
+conf_slowdns_keypair_regenerate() {
+    # Regenerate keypair SlowDNS, bukan edit pubkey bebas
+    if [ ! -x "${DIR}/slowdns/slowdns" ]; then
+        echo -e "${RED}Binary SlowDNS belum terpasang.${NC}"
         return 1
     fi
-    mkdir -p "${DIR}/dnstt"
-    rm -f "${DIR}/dnstt/server.key" "${DIR}/dnstt/server.pub"
-    /usr/local/bin/dnstt-server -gen-key -privkey-file "${DIR}/dnstt/server.key" -pubkey-file "${DIR}/dnstt/server.pub" >/dev/null 2>&1
-    if [ ! -s "${DIR}/dnstt/server.key" ] || [ ! -s "${DIR}/dnstt/server.pub" ]; then
-        echo -e "${RED}Gagal generate keypair DNSTT.${NC}"
+    mkdir -p "${DIR}/slowdns"
+    rm -f "${DIR}/slowdns/server.key" "${DIR}/slowdns/server.pub"
+    "${DIR}/slowdns/slowdns" -gen-key -privkey-file "${DIR}/slowdns/server.key" -pubkey-file "${DIR}/slowdns/server.pub" >/dev/null 2>&1
+    if [ ! -s "${DIR}/slowdns/server.key" ] || [ ! -s "${DIR}/slowdns/server.pub" ]; then
+        echo -e "${RED}Gagal generate keypair SlowDNS.${NC}"
         return 1
     fi
     local pubkey
-    pubkey=$(tr -d '[:space:]' < "${DIR}/dnstt/server.pub")
+    pubkey=$(tr -d '[:space:]' < "${DIR}/slowdns/server.pub")
     if [ -f "${DIR}/config/.env" ]; then
-        if grep -q "^DNSTT_PUBKEY=" "${DIR}/config/.env"; then
-            sed -i "s|^DNSTT_PUBKEY=.*|DNSTT_PUBKEY=$pubkey|" "${DIR}/config/.env"
+        if grep -q "^SLOWDNS_PUBKEY=" "${DIR}/config/.env"; then
+            sed -i "s|^SLOWDNS_PUBKEY=.*|SLOWDNS_PUBKEY=$pubkey|" "${DIR}/config/.env"
         else
-            echo "DNSTT_PUBKEY=$pubkey" >> "${DIR}/config/.env"
+            echo "SLOWDNS_PUBKEY=$pubkey" >> "${DIR}/config/.env"
         fi
     else
-        echo "DNSTT_PUBKEY=$pubkey" > "${DIR}/config/.env"
+        echo "SLOWDNS_PUBKEY=$pubkey" > "${DIR}/config/.env"
     fi
     muat_env
-    echo -e "${GREEN}Keypair DNSTT dibuat ulang.${NC}"
+    echo -e "${GREEN}Keypair SlowDNS dibuat ulang.${NC}"
     echo -e "PubKey: ${YELLOW}${pubkey}${NC}"
-    if [ -n "${DNSTT_NS:-}" ]; then
-        systemctl restart natssh-dnstt >/dev/null 2>&1 || true
-        echo -e "${GREEN}Service natssh-dnstt direstart.${NC}"
+    if [ -n "${SLOWDNS_NS:-}" ]; then
+        systemctl restart slowdns >/dev/null 2>&1 || true
+        echo -e "${GREEN}Service slowdns direstart.${NC}"
     else
         echo -e "${YELLOW}NS kosong, service tidak dijalankan.${NC}"
     fi
 }
 
-conf_dnstt_control() {
-    # Kontrol service DNSTT: status, start, stop, restart
+conf_slowdns_control() {
+    # Kontrol service SlowDNS: status, start, stop, restart
     while true; do
         muat_env
         clear
         garis
-        echo -e "${YELLOW}   KONTROL DNSTT${NC}"
+        echo -e "${YELLOW}   KONTROL SlowDNS${NC}"
         garis
         local st
-        st=$(systemctl is-active natssh-dnstt 2>/dev/null)
+        st=$(systemctl is-active slowdns 2>/dev/null)
         [ -z "$st" ] && st="inactive"
         echo -e "Status Service : ${GREEN}${st}${NC}"
         echo -e "Port UDP       : ${YELLOW}5300${NC} (redirect dari 53)"
-        echo -e "DNSTT NS       : ${YELLOW}${DNSTT_NS:-BELUM DIATUR}${NC}"
-        echo -e "DNSTT Domain   : ${YELLOW}${DNSTT_DOMAIN:-BELUM DIATUR}${NC}"
-        echo -e "DNSTT PubKey   : ${YELLOW}${DNSTT_PUBKEY:-BELUM DIATUR}${NC}"
-        if [ -f /etc/nginx/stream.d/dnstt.conf ]; then
-            routes=$(grep -E '127\.0\.0\.1:[0-9]+' /etc/nginx/stream.d/dnstt.conf | grep -v 'default' | grep -v 'listen' || true)
+        echo -e "SlowDNS NS       : ${YELLOW}${SLOWDNS_NS:-BELUM DIATUR}${NC}"
+        echo -e "SlowDNS Domain   : ${YELLOW}${SLOWDNS_DOMAIN:-BELUM DIATUR}${NC}"
+        echo -e "SlowDNS PubKey   : ${YELLOW}${SLOWDNS_PUBKEY:-BELUM DIATUR}${NC}"
+        if [ -f /etc/nginx/stream.d/sni.conf ]; then
+            routes=$(grep -E '127\.0\.0\.1:[0-9]+' /etc/nginx/stream.d/sni.conf | grep -v 'default' | grep -v 'listen' || true)
             if [ -n "$routes" ]; then
-                echo -e "${CYAN}Xray routes (dnstt.conf):${NC}"
+                echo -e "${CYAN}Xray routes (sni.conf):${NC}"
                 echo "$routes" | while IFS= read -r line; do
                     port=$(echo "$line" | grep -oE '127\.0\.0\.1:[0-9]+' | cut -d: -f2)
                     disp="${line%;}"
@@ -3332,52 +3313,52 @@ conf_dnstt_control() {
             fi
         fi
         garis
-        printf "  %-3s %-46s\n" "1." "Start DNSTT"
-        printf "  %-3s %-46s\n" "2." "Stop DNSTT"
-        printf "  %-3s %-46s\n" "3." "Restart DNSTT"
+        printf "  %-3s %-46s\n" "1." "Start SlowDNS"
+        printf "  %-3s %-46s\n" "2." "Stop SlowDNS"
+        printf "  %-3s %-46s\n" "3." "Restart SlowDNS"
         printf "  %-3s %-46s\n" "4." "Refresh Status"
-        printf "  %-3s %-46s\n" "5." "DNSTT Nginx (SNI)"
+        printf "  %-3s %-46s\n" "5." "SlowDNS Nginx (SNI)"
         echo -e "${RED}0. Kembali${NC}"
         read -p "Pilih (0-5): " p || exit 0
         case $p in
             1)
-                if [ -z "${DNSTT_NS:-}" ]; then
-                    echo -e "${RED}DNSTT NS belum diatur. Isi lewat menu Domain/Host dulu.${NC}"
-                elif [ ! -f /etc/systemd/system/natssh-dnstt.service ]; then
-                    echo -e "${RED}Service natssh-dnstt belum ada. Isi NS lewat menu dulu.${NC}"
+                if [ -z "${SLOWDNS_NS:-}" ]; then
+                    echo -e "${RED}SlowDNS NS belum diatur. Isi lewat menu Domain/Host dulu.${NC}"
+                elif [ ! -f /etc/systemd/system/slowdns.service ]; then
+                    echo -e "${RED}Service slowdns belum ada. Isi NS lewat menu dulu.${NC}"
                 else
-                    systemctl start natssh-dnstt >/dev/null 2>&1
+                    systemctl start slowdns >/dev/null 2>&1
                     sleep 1
-                    if systemctl is-active --quiet natssh-dnstt; then
-                        echo -e "${GREEN}DNSTT started.${NC}"
+                    if systemctl is-active --quiet slowdns; then
+                        echo -e "${GREEN}SlowDNS started.${NC}"
                     else
-                        echo -e "${RED}Gagal start. Cek: journalctl -u natssh-dnstt -n 20${NC}"
+                        echo -e "${RED}Gagal start. Cek: journalctl -u slowdns -n 20${NC}"
                     fi
                 fi
                 pause
                 ;;
             2)
-                systemctl stop natssh-dnstt >/dev/null 2>&1 || true
-                echo -e "${YELLOW}DNSTT stopped.${NC}"
+                systemctl stop slowdns >/dev/null 2>&1 || true
+                echo -e "${YELLOW}SlowDNS stopped.${NC}"
                 pause
                 ;;
             3)
-                if [ -z "${DNSTT_NS:-}" ]; then
-                    echo -e "${RED}DNSTT NS belum diatur.${NC}"
+                if [ -z "${SLOWDNS_NS:-}" ]; then
+                    echo -e "${RED}SlowDNS NS belum diatur.${NC}"
                 else
-                    systemctl restart natssh-dnstt >/dev/null 2>&1
+                    systemctl restart slowdns >/dev/null 2>&1
                     sleep 1
-                    if systemctl is-active --quiet natssh-dnstt; then
-                        echo -e "${GREEN}DNSTT restarted.${NC}"
+                    if systemctl is-active --quiet slowdns; then
+                        echo -e "${GREEN}SlowDNS restarted.${NC}"
                     else
-                        echo -e "${RED}Gagal restart. Cek: journalctl -u natssh-dnstt -n 20${NC}"
+                        echo -e "${RED}Gagal restart. Cek: journalctl -u slowdns -n 20${NC}"
                     fi
                 fi
                 pause
                 ;;
             4)
                 ;;
-            5) conf_dnstt_nginx ;;
+            5) conf_slowdns_nginx ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}"; pause ;;
         esac
@@ -3723,23 +3704,23 @@ terbitkan_ulang_sertifikat() {
     return 0
 }
 
-conf_dnstt_nginx() {
-    # Kelola route SNI/port Xray di /etc/nginx/stream.d/dnstt.conf
+conf_slowdns_nginx() {
+    # Kelola route SNI/port Xray di /etc/nginx/stream.d/sni.conf
     local conf_dir="/etc/nginx/stream.d"
-    local conf_file="${conf_dir}/dnstt.conf"
+    local conf_file="${conf_dir}/sni.conf"
     local backup="${conf_file}.bak"
     mkdir -p "$conf_dir"
     while true; do
         muat_env
         clear
         garis
-        echo -e "${YELLOW}   KONFIGURASI DNSTT NGINX (SNI)${NC}"
+        echo -e "${YELLOW}   KONFIGURASI SlowDNS NGINX (SNI)${NC}"
         garis
         if [ -f "$conf_file" ]; then
             echo -e "${CYAN}Config saat ini:${NC}"
             cat "$conf_file"
         else
-            echo -e "${YELLOW}dnstt.conf belum ada.${NC}"
+            echo -e "${YELLOW}sni.conf belum ada.${NC}"
         fi
         garis
         echo "1. Ubah route VMess/VLESS/Trojan (domain + port)"
@@ -3771,7 +3752,7 @@ conf_dnstt_nginx() {
                 [ -f "$conf_file" ] && cp "$conf_file" "$backup"
 
                 {
-                    echo "map \$ssl_preread_server_name \$dnstt_backend {"
+                    echo "map \$ssl_preread_server_name \$sni_backend {"
                     [ -n "$vmess_domain" ] && echo "    ${vmess_domain}   127.0.0.1:${vmess_port};"
                     [ -n "$vless_domain" ] && echo "    ${vless_domain}   127.0.0.1:${vless_port};"
                     [ -n "$trojan_domain" ] && echo "    ${trojan_domain}  127.0.0.1:${trojan_port};"
@@ -3780,14 +3761,14 @@ conf_dnstt_nginx() {
                     echo ""
                     echo "server {"
                     echo "    listen 127.0.0.1:9000;"
-                    echo "    proxy_pass \$dnstt_backend;"
+                    echo "    proxy_pass \$sni_backend;"
                     echo "    ssl_preread on;"
                     echo "}"
                 } > "$conf_file"
 
                 if nginx -t >/dev/null 2>&1; then
                     systemctl restart nginx >/dev/null 2>&1
-                    echo -e "${GREEN}Config DNSTT Nginx valid dan nginx direstart.${NC}"
+                    echo -e "${GREEN}Config SlowDNS Nginx valid dan nginx direstart.${NC}"
                 else
                     echo -e "${RED}Config invalid. Rollback.${NC}"
                     [ -f "$backup" ] && cp "$backup" "$conf_file"
@@ -3815,27 +3796,27 @@ conf_dnstt_nginx() {
 }
 
 conf_domain() {
-    # satu pintu domain: Cloudflare (biasa) + CloudFront + DNSTT — ke kartu akun
+    # satu pintu domain: Cloudflare (biasa) + CloudFront + SlowDNS — ke kartu akun
     while true; do
         local cur curcf curdn curns curpk
         cur=${DOMAIN}
         curcf=${DOMAIN_CF}
-        curdn=${DNSTT_DOMAIN}
-        curns=${DNSTT_NS}
-        curpk=${DNSTT_PUBKEY}
+        curdn=${SLOWDNS_DOMAIN}
+        curns=${SLOWDNS_NS}
+        curpk=${SLOWDNS_PUBKEY}
         echo -e "1. Domain (Cloudflare) : ${GREEN}${cur:-OTOMATIS (IP publik)}${NC}"
         echo -e "2. Domain CloudFront   : ${GREEN}${curcf:-BELUM DIATUR}${NC}"
-        echo -e "3. DNSTT Domain        : ${GREEN}${curdn:-BELUM DIATUR}${NC}"
-        echo -e "4. DNSTT NS            : ${GREEN}${curns:-BELUM DIATUR}${NC}"
-        echo -e "5. DNSTT PubKey (regen): ${GREEN}${curpk:-BELUM DIATUR}${NC}"
+        echo -e "3. SlowDNS Domain        : ${GREEN}${curdn:-BELUM DIATUR}${NC}"
+        echo -e "4. SlowDNS NS            : ${GREEN}${curns:-BELUM DIATUR}${NC}"
+        echo -e "5. SlowDNS PubKey (regen): ${GREEN}${curpk:-BELUM DIATUR}${NC}"
         echo -e "${RED}0. Kembali${NC}"
         read -p "Pilih (0-5): " p || exit 0
         case $p in
             1) conf_domain_edit ;;
             2) conf_domain_cf_edit ;;
-            3) conf_dnstt_domain_edit ;;
-            4) conf_dnstt_ns_edit ;;
-            5) conf_dnstt_keypair_regenerate ;;
+            3) conf_slowdns_domain_edit ;;
+            4) conf_slowdns_ns_edit ;;
+            5) conf_slowdns_keypair_regenerate ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}" ;;
         esac
