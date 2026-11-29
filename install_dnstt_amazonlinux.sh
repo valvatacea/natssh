@@ -113,8 +113,11 @@ mkdir -p /etc/iptables
 echo -e "[*] Membuka dan redirect UDP 53 -> 5300..."
 iptables -C INPUT -p udp --dport 53 -j ACCEPT >/dev/null 2>&1 || iptables -I INPUT -p udp --dport 53 -j ACCEPT
 iptables -C INPUT -p udp --dport 5300 -j ACCEPT >/dev/null 2>&1 || iptables -I INPUT -p udp --dport 5300 -j ACCEPT
-IFACE="${IFACE:-$(ip -o -4 route show to default 2>/dev/null | awk '{print $5}' | head -1)}"
-IFACE="${IFACE:-eth0}"
+# Deteksi interface aktif dari default route; jangan pakai IFACE lama/stale dari .env
+DETECTED_IFACE="$(ip -o -4 route show to default 2>/dev/null | awk '{print $5}' | head -1)"
+IFACE="${DETECTED_IFACE:-${IFACE:-eth0}}"
+# Simpan interface terdeteksi ke .env agar konsisten
+env_set "IFACE" "$IFACE" 2>/dev/null || true
 iptables -t nat -C PREROUTING -i "$IFACE" -p udp --dport 53 -j REDIRECT --to-port 5300 >/dev/null 2>&1 || \
     iptables -t nat -I PREROUTING -i "$IFACE" -p udp --dport 53 -j REDIRECT --to-port 5300
 iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
@@ -124,6 +127,10 @@ if command -v service >/dev/null 2>&1; then
     service iptables save >/dev/null 2>&1 || true
 fi
 systemctl enable iptables >/dev/null 2>&1 || true
+
+# Pastikan cron (crond) aktif agar jadwal autokill/session audit berjalan
+systemctl enable crond >/dev/null 2>&1 || true
+systemctl start crond >/dev/null 2>&1 || true
 
 # Install Go jika belum ada
 INSTALLED_GO=0
