@@ -153,7 +153,7 @@ ulimit -n 65535
 echo -e "\n[*] Memeriksa dependensi..."
 if ! command -v python3 &> /dev/null; then
     echo -e "${YELLOW}Python3 belum terinstal. Menginstal...${NC}"
-    dnf makecache -y && dnf install -y python3
+    apt-get update && apt-get install -y python3
 else
     echo -e "${GREEN}Python3 sudah terinstal.${NC}"
 fi
@@ -353,14 +353,8 @@ echo -e "${GREEN}Service natssh-ws berhasil dibuat dan dijalankan!${NC}"
 udpgw_ports="7100 7200 7300 7400 7500"
 
 echo -e "\n[*] Menginstal dependensi build badvpn-udpgw..."
-dnf makecache -y >/dev/null 2>&1
-dnf install -y gcc gcc-c++ make cmake git >/dev/null 2>&1
-
-# tc (iproute-tc) dipakai apply_speed.sh untuk HTB/TBF + ifb
-dnf install -y iproute-tc >/dev/null 2>&1
-if ! command -v tc >/dev/null 2>&1; then
-    echo -e "${RED}Gagal memasang tc (iproute-tc). Speed limit tidak akan bekerja.${NC}"
-fi
+apt-get update >/dev/null 2>&1
+apt-get install -y build-essential cmake git >/dev/null 2>&1
 
 echo -e "\n[*] Mengunduh dan build badvpn-udpgw..."
 rm -rf /tmp/badvpn-build
@@ -379,8 +373,8 @@ fi
 # Bersihkan source/build sementara dan tools build setelah sukses.
 # git dipertahankan karena dipakai oleh fitur lain (mis. update Hermes).
 rm -rf /tmp/badvpn-build
-dnf remove -y gcc gcc-c++ make cmake >/dev/null 2>&1
-dnf autoremove -y >/dev/null 2>&1
+apt-get purge -y build-essential cmake >/dev/null 2>&1
+apt-get autoremove -y >/dev/null 2>&1
 echo -e "${GREEN}Build tools badvpn dibersihkan.${NC}"
 ## Fase 7: badvpn-udpgw Selesai (selesai)
 
@@ -409,7 +403,7 @@ echo -e "${GREEN}Service natssh-udpgw aktif di: ${udpgw_ports} (localhost only).
 ## Fase 8: Nginx Install (selesai)
 
 echo -e "\n[*] Menginstal nginx (reverse proxy WebSocket)..."
-DEBIAN_FRONTEND=noninteractive dnf install -y nginx >/dev/null 2>&1
+DEBIAN_FRONTEND=noninteractive apt-get install -y nginx >/dev/null 2>&1
 if ! command -v nginx &> /dev/null; then
     echo -e "${RED}Gagal menginstal nginx.${NC}"; exit 1
 fi
@@ -429,49 +423,14 @@ if ss -tln | grep -q ":${nginx_port} "; then
     echo -e "${YELLOW}Port ${nginx_port} sudah dipakai. Mencoba reuse (idempotent).${NC}"
 fi
 
-mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/conf.d
-# Amazon Linux default nginx.conf biasanya tidak include sites-enabled/* (layout Debian).
-# Tambahkan include langsung di nginx.conf (bukan via conf.d) agar tidak duplikat.
+rm -f /etc/nginx/sites-enabled/default
+
+# Pastikan nginx.conf include sites-enabled/* (idempotent; Ubuntu biasanya sudah ada)
 if ! grep -q 'sites-enabled' /etc/nginx/nginx.conf 2>/dev/null; then
     sed -i '/include \/etc\/nginx\/conf.d\/\*.conf;/a include /etc/nginx/sites-enabled/*;' /etc/nginx/nginx.conf
 fi
 # Hapus file include lama (dari versi sebelumnya) agar tidak dobel
 rm -f /etc/nginx/conf.d/natssh-sites.conf
-
-rm -f /etc/nginx/sites-enabled/default
-
-# Backup config default lalu hapus blok default server (listen 80) — setara Ubuntu
-if [ -f /etc/nginx/nginx.conf ] && [ ! -f /etc/nginx/nginx.conf.bak ]; then
-    cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.bak
-fi
-python3 - <<'PY'
-import re
-path = '/etc/nginx/nginx.conf'
-if not __import__('os').path.exists(path):
-    raise SystemExit
-lines = open(path).read().splitlines(keepends=True)
-out = []; i = 0; n = len(lines)
-pat = re.compile(r'listen\s+80\b')
-while i < n:
-    if lines[i].strip() == 'server {':
-        block = []; depth = 0; k = i
-        while k < n:
-            block.append(lines[k])
-            depth += lines[k].count('{') - lines[k].count('}')
-            if k > i and depth == 0:
-                break
-            k += 1
-        text = ''.join(block)
-        if pat.search(text):
-            i = k + 1
-            continue
-        out.extend(block)
-        i = k + 1
-        continue
-    out.append(lines[i])
-    i += 1
-open(path, 'w').write(''.join(out))
-PY
 
 ssl_domain=${ssl_domain}
 if [ -z "$ssl_domain" ]; then
@@ -479,12 +438,6 @@ if [ -z "$ssl_domain" ]; then
     if [ -z "$ssl_domain" ]; then
         echo -e "${RED}Domain/Host kosong! Instalasi dibatalkan.${NC}"; exit 1
     fi
-fi
-
-echo -e "\n[*] Memeriksa cron (untuk acme.sh auto-renew)..."
-if ! command -v crontab >/dev/null 2>&1; then
-    dnf install -y cronie >/dev/null 2>&1
-    systemctl enable --now crond >/dev/null 2>&1 || true
 fi
 
 echo -e "\n[*] Memeriksa acme.sh..."
@@ -588,25 +541,21 @@ if [ -z "$CF_Token" ] && [ -z "${CF_Key}" ]; then
 fi
 ## Fase 10: Kredensial Cloudflare & Persiapan SSL (selesai)
 
-echo -e "\n[*] Memeriksa perintah idn/idn2 (untuk domain internasional)..."
-if ! command -v idn >/dev/null 2>&1 && ! command -v idn2 >/dev/null 2>&1; then
-    echo -e "${YELLOW}idn/idn2 belum terpasang. Memasang libidn2...${NC}"
-    if command -v dnf >/dev/null 2>&1; then
-        dnf makecache -y -qq && dnf install -y idn2
+echo -e "\n[*] Memeriksa perintah idn (untuk domain internasional)..."
+if ! command -v idn >/dev/null 2>&1; then
+    echo -e "${YELLOW}idn belum terpasang. Memasang...${NC}"
+    if command -v apt-get >/dev/null 2>&1; then
+        apt-get update -qq && apt-get install -y idn
     elif command -v apk >/dev/null 2>&1; then
-        apk add idn2
+        apk add idn
     else
         echo -e "${RED}Gagal memasang idn (paket manager tidak didukung).${NC}"
     fi
 fi
-# Buat alias idn -> idn2 jika perlu (Amazon Linux menyediakan idn2)
-if [ ! -x /usr/local/bin/idn ] && command -v idn2 >/dev/null 2>&1; then
-    ln -sf "$(command -v idn2)" /usr/local/bin/idn
-fi
-if ! command -v idn >/dev/null 2>&1 && ! command -v idn2 >/dev/null 2>&1; then
-    echo -e "${RED}idn/idn2 tidak tersedia, sertifikat untuk domain IDN mungkin gagal.${NC}"
+if ! command -v idn >/dev/null 2>&1; then
+    echo -e "${RED}idn tidak tersedia, sertifikat untuk domain IDN mungkin gagal.${NC}"
 else
-    echo -e "${GREEN}idn/idn2 siap.${NC}"
+    echo -e "${GREEN}idn siap.${NC}"
 fi
 
 echo -e "\n[*] Menerbitkan sertifikat SSL via acme.sh (Cloudflare DNS challenge)..."
@@ -678,7 +627,7 @@ nginx -t && (systemctl restart nginx 2>/dev/null || systemctl enable --now nginx
 echo -e "${GREEN}Service nginx berhasil dibuat dan dijalankan di port ${nginx_port} SSL -> 127.0.0.1:${ws_port}!${NC}"
 
 echo -e "\n[*] Menginstal modul Nginx Stream untuk SSH Direct (TCP proxy)..."
-dnf install -y nginx-mod-stream >/dev/null 2>&1
+apt-get install -y libnginx-mod-stream >/dev/null 2>&1
 
 read -p "Masukkan Port Nginx Stream (kosongkan untuk 80 atau 8080): " stream_port
 if [ -z "$stream_port" ]; then
@@ -778,6 +727,13 @@ fi
 
 echo -e "${GREEN}Cronjob auto-restart per-layanan berhasil ditambahkan (ws 04:00, udpgw 04:15, nginx 04:30).${NC}"
 
+# Pastikan daemon cron aktif (crontab saja tidak menjamin crond/cron berjalan)
+if systemctl list-unit-files 2>/dev/null | grep -q '^crond\.service'; then
+    systemctl enable --now crond >/dev/null 2>&1 || true
+elif systemctl list-unit-files 2>/dev/null | grep -q '^cron\.service'; then
+    systemctl enable --now cron >/dev/null 2>&1 || true
+fi
+
 echo -e "\n[*] Backup sshd_config untuk rollback..."
 if [ ! -f /etc/ssh/sshd_config.natssh_backup ]; then
     cp /etc/ssh/sshd_config /etc/ssh/sshd_config.natssh_backup
@@ -853,16 +809,16 @@ INSTALL_SUKSES=1
 rm -f "$DIR/config/.env.bak"
 
 echo -e "\n[*] DNSTT server (opsional)..."
-if [ ! -f "$DIR/install_dnstt.sh" ]; then
-    wget -qO "$DIR/install_dnstt.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/install_dnstt.sh
-    [ -s "$DIR/install_dnstt.sh" ] && chmod +x "$DIR/install_dnstt.sh"
+if [ ! -f "$DIR/slowdns.sh" ]; then
+    wget -qO "$DIR/slowdns.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns.sh
+    [ -s "$DIR/slowdns.sh" ] && chmod +x "$DIR/slowdns.sh"
 fi
 read -p "Install DNSTT server juga? (y/N): " install_dnstt
 if [[ "$install_dnstt" =~ ^[Yy]$ ]]; then
-    if [ -x "$DIR/install_dnstt.sh" ]; then
-        bash "$DIR/install_dnstt.sh" "$ssl_domain"
+    if [ -x "$DIR/slowdns.sh" ]; then
+        bash "$DIR/slowdns.sh" "$ssl_domain"
     else
-        echo -e "${RED}Gagal menyiapkan install_dnstt.sh.${NC}"
+        echo -e "${RED}Gagal menyiapkan slowdns.sh.${NC}"
     fi
 fi
 
