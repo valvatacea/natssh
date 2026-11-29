@@ -119,9 +119,9 @@ akun_baru() {
                 echo "================ DETAIL AKUN ================"
                 echo "Domain    : $host"
                 [ -n "$hostcf" ] && echo "Domain CF : $hostcf"
-                [ -n "${DNSTT_DOMAIN}" ] && echo "DNSTT Dom : ${DNSTT_DOMAIN}"
-                [ -n "${DNSTT_NS}" ] && echo "DNSTT NS  : ${DNSTT_NS}"
-                [ -n "${DNSTT_PUBKEY}" ] && echo "DNSTT Key : ${DNSTT_PUBKEY}"
+                [ -n "${DNSTT_DOMAIN}" ] && echo "SlowDNS Domain: ${DNSTT_DOMAIN}"
+                [ -n "${DNSTT_NS}" ] && echo "NS            : ${DNSTT_NS}"
+                [ -n "${DNSTT_PUBKEY}" ] && echo "Public Key    : ${DNSTT_PUBKEY}"
                 # Hide IP jika HIDE_IP = 1 (dari .env)
                 if [ "${HIDE_IP}" != "1" ]; then
                     echo "IP        : $ipaddr"
