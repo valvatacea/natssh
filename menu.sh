@@ -22,6 +22,56 @@ if [ -f "${DIR}/config/.env" ]; then
     set +a
 fi
 
+# ── Helper: tulis/perbarui key=value ke config/.env tanpa duplikasi ──
+env_set() {
+    local key="$1" val="$2" env_file="${DIR}/config/.env"
+    mkdir -p "$(dirname "$env_file")"
+    if grep -q "^${key}=" "$env_file" 2>/dev/null; then
+        sed -i "s|^${key}=.*|${key}=${val}|" "$env_file"
+    else
+        echo "${key}=${val}" >> "$env_file"
+    fi
+}
+
+# ── Helper: email akun ACME (validasi + prompt bila hilang/tidak valid) ──
+email_acme_valid() {
+    local e="${1,,}"
+    [[ "$e" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || return 1
+    case "$e" in
+        *@example.com|*@example.org|*@example.net|*.test|*.invalid|*.localhost) return 1 ;;
+    esac
+    return 0
+}
+
+pastikan_email_acme() {
+    local conf="$HOME/.acme.sh/account.conf" cur email env_file="${DIR}/config/.env"
+    cur=$(grep -E '^ACCOUNT_EMAIL=' "$conf" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'")
+    if email_acme_valid "$cur"; then
+        return 0
+    fi
+    email="${ACME_Email:-${CF_Email:-}}"
+    if [ -z "$email" ] && [ -f "$env_file" ]; then
+        email=$(grep -E '^ACME_Email=' "$env_file" 2>/dev/null | tail -1 | cut -d= -f2-)
+        if [ -z "$email" ]; then
+            email=$(grep -E '^CF_Email=' "$env_file" 2>/dev/null | tail -1 | cut -d= -f2-)
+        fi
+    fi
+    if ! email_acme_valid "$email"; then
+        read -p "Email valid untuk akun ACME (notifikasi sertifikat): " email
+        if ! email_acme_valid "$email"; then
+            echo -e "${RED}Email tidak valid. Dibatalkan.${NC}"
+            return 1
+        fi
+    fi
+    if ! "$HOME/.acme.sh/acme.sh" --register-account --server letsencrypt -m "$email" >/dev/null 2>&1; then
+        echo -e "${RED}Gagal mendaftarkan email ke CA. Periksa koneksi.${NC}"
+        return 1
+    fi
+    env_set "ACME_Email" "$email"
+    echo -e "${GREEN}Email akun ACME tersimpan: ${email}${NC}"
+    return 0
+}
+
 port_ws() {
     # Port WebSocket — baca dari config/.env (NATSSH_WS_PORT)
     local p=""
@@ -3428,6 +3478,9 @@ cek_acme_sh() {
         return 1
     fi
     echo -e "${GREEN}acme.sh siap: $acme_version${NC}"
+    if ! pastikan_email_acme; then
+        return 1
+    fi
     return 0
 }
 
@@ -3585,18 +3638,75 @@ terbitkan_ulang_sertifikat() {
         echo -e "${GREEN}idn siap.${NC}"
     fi
 
+    # Preflight: jangan biarkan nginx mati tanpa bisa start lagi
+    if ! nginx -t >/dev/null 2>&1; then
+        echo -e "${RED}Konfigurasi nginx tidak valid. Perbaiki dulu sebelum terbit ulang.${NC}"
+        return 1
+    fi
+    if [ ! -d /etc/nginx/ssl ] || [ ! -w /etc/nginx/ssl ]; then
+        echo -e "${RED}/etc/nginx/ssl tidak ada atau tidak dapat ditulis.${NC}"
+        return 1
+    fi
+    if [[ ! "$root_domain" =~ ^[A-Za-z0-9.-]+$ ]] || [[ "$root_domain" == .* ]] || [[ "$root_domain" == *..* ]]; then
+        echo -e "${RED}Root domain tidak valid: ${root_domain}${NC}"
+        return 1
+    fi
+
+    local cert_file=/etc/nginx/ssl/natssh.pem end_epoch now_epoch sisa_hari jawab rc san
+    if [ -s "$cert_file" ]; then
+        end_epoch=$(date -d "$(openssl x509 -in "$cert_file" -noout -enddate 2>/dev/null | cut -d= -f2)" +%s 2>/dev/null || echo 0)
+        now_epoch=$(date +%s)
+        if [ "$end_epoch" -gt 0 ]; then
+            sisa_hari=$(( (end_epoch - now_epoch) / 86400 ))
+            if [ "$sisa_hari" -gt 30 ]; then
+                read -p "Sertifikat masih valid ${sisa_hari} hari. Tetap terbitkan ulang? (y/N): " jawab
+                if [[ ! "$jawab" =~ ^[Yy]$ ]]; then
+                    echo -e "${YELLOW}Dibatalkan.${NC}"
+                    return 1
+                fi
+            fi
+        fi
+    fi
+
+    local backup_dir="${DIR}/logs/ssl-backup/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$backup_dir"
+    cp -a /etc/nginx/ssl/natssh.pem /etc/nginx/ssl/natssh_key.pem /etc/nginx/ssl/natssh_fullchain.pem "$backup_dir/" 2>/dev/null || true
+    echo -e "${GREEN}Backup cert lama: ${backup_dir}${NC}"
+    export CF_Token="${CF_Token:-}" CF_Key="${CF_Key:-}" CF_Email="${CF_Email:-}"
+
     echo -e "\n[*] Menerbitkan sertifikat SSL via acme.sh (Cloudflare DNS challenge)..."
+    rc=0
     "$HOME/.acme.sh/acme.sh" --issue --force --server letsencrypt --dns dns_cf --keylength 2048 -d "*.${root_domain}" -d "${root_domain}" \
         --cert-file /etc/nginx/ssl/natssh.pem \
         --key-file /etc/nginx/ssl/natssh_key.pem \
         --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
-        --reloadcmd "systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx || true" || {
-        echo -e "${RED}Gagal menerbitkan sertifikat SSL. Sertifikat lama tetap dipakai.${NC}"
+        --reloadcmd "systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx || true" || rc=$?
+
+    if [ "$rc" -ne 0 ]; then
+        echo -e "${RED}Gagal menerbitkan sertifikat. Mengembalikan sertifikat lama...${NC}"
+        cp -a "$backup_dir"/natssh*.pem /etc/nginx/ssl/ 2>/dev/null || true
+        systemctl start nginx >/dev/null 2>&1 || true
         return 1
-    }
+    fi
+
+    systemctl start nginx >/dev/null 2>&1 || true
+    if ! systemctl is-active --quiet nginx; then
+        echo -e "${RED}Nginx gagal start setelah sertifikat diperbarui. Rollback...${NC}"
+        cp -a "$backup_dir"/natssh*.pem /etc/nginx/ssl/ 2>/dev/null || true
+        systemctl start nginx >/dev/null 2>&1 || true
+        return 1
+    fi
+
+    san=$(openssl x509 -in /etc/nginx/ssl/natssh.pem -noout -ext subjectAltName 2>/dev/null || true)
+    if ! grep -qF "DNS:*.${root_domain}" <<<"$san" || ! grep -qF "DNS:${root_domain}" <<<"$san"; then
+        echo -e "${RED}SAN sertifikat tidak sesuai. Rollback...${NC}"
+        cp -a "$backup_dir"/natssh*.pem /etc/nginx/ssl/ 2>/dev/null || true
+        systemctl start nginx >/dev/null 2>&1 || true
+        return 1
+    fi
 
     echo -e "${GREEN}Sertifikat SSL berhasil diperbarui untuk ${root_domain}.${NC}"
-    echo -e "${GREEN}Nginx akan di-reload otomatis oleh acme.sh reloadcmd.${NC}"
+    echo -e "${GREEN}Nginx telah di-stop/start otomatis oleh acme.sh.${NC}"
     return 0
 }
 
