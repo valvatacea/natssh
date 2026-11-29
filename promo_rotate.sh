@@ -98,7 +98,7 @@ while [ "$changed" = "1" ]; do
                     IFS=',' read -ra target_array <<< "$active_targets_line"
                     for u in "${target_array[@]}"; do
                         u=$(echo "$u" | xargs); [ -z "$u" ] && continue
-                        n=$(ps -eo user:40=,comm= | awk -v u="$u" '$2=="sshd" && $1==u' | wc -l)
+                        n=$(ps -eo user:40=,comm= | awk -v u="$u" '$2 ~ /^sshd/ && $1==u' | wc -l)
                         if [ "$n" -gt 0 ]; then
                             eps=""
                             for pid in $(pgrep -u "$u" sshd); do
