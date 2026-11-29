@@ -279,18 +279,18 @@ wget -qO "$DIR/sess_audit.py" https://raw.githubusercontent.com/valvatacea/natss
 wget -qO "$DIR/reap.py" https://raw.githubusercontent.com/valvatacea/natssh/main/reap.py
 wget -qO "$DIR/audit_kill.py" https://raw.githubusercontent.com/valvatacea/natssh/main/audit_kill.py
 wget -qO "$DIR/ws_match.py" https://raw.githubusercontent.com/valvatacea/natssh/main/ws_match.py
-wget -qO "$DIR/dnstt_sessions.py" https://raw.githubusercontent.com/valvatacea/natssh/main/dnstt_sessions.py
-wget -qO "$DIR/dnstt_match.py" https://raw.githubusercontent.com/valvatacea/natssh/main/dnstt_match.py
+wget -qO "$DIR/slowdns_sessions.py" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns_sessions.py
+wget -qO "$DIR/slowdns_match.py" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns_match.py
 wget -qO "$DIR/generate_cdn_geo.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/generate_cdn_geo.sh
 
-for f in menu.sh ws.py autokill.sh unsuspend.sh autobackup.sh uninstall.sh apply_speed.sh promo_rotate.sh sess_audit.py reap.py audit_kill.py ws_match.py dnstt_sessions.py dnstt_match.py generate_cdn_geo.sh; do
+for f in menu.sh ws.py autokill.sh unsuspend.sh autobackup.sh uninstall.sh apply_speed.sh promo_rotate.sh sess_audit.py reap.py audit_kill.py ws_match.py slowdns_sessions.py slowdns_match.py generate_cdn_geo.sh; do
     [ -s "$DIR/$f" ] || { echo "Gagal mengunduh $f (repo privat/offline?)"; exit 1; }
 done
 echo -e "\n[*] Port WebSocket akan disetel via Environment systemd (ws.py v2): ${ws_port}"
 ## Fase 3: Persiapan File & Port (selesai)
 
 echo -e "\n[*] Mengatur izin eksekusi..."
-chmod +x "$DIR/menu.sh" "$DIR/autokill.sh" "$DIR/unsuspend.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/apply_speed.sh" "$DIR/promo_rotate.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/dnstt_sessions.py" "$DIR/dnstt_match.py" "$DIR/generate_cdn_geo.sh"
+chmod +x "$DIR/menu.sh" "$DIR/autokill.sh" "$DIR/unsuspend.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/apply_speed.sh" "$DIR/promo_rotate.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/slowdns_sessions.py" "$DIR/slowdns_match.py" "$DIR/generate_cdn_geo.sh"
 
 echo -e "\n[*] Menghasilkan cdn_geo.conf dari cache IP Cloudflare/CloudFront..."
 bash "$DIR/generate_cdn_geo.sh"
@@ -702,8 +702,8 @@ if ! crontab -l 2>/dev/null | grep -q "sess_audit"; then
     (crontab -l 2>/dev/null; echo "*/2 * * * * /usr/bin/python3 $DIR/sess_audit.py >/dev/null 2>&1") | crontab -
 fi
 
-if ! crontab -l 2>/dev/null | grep -q "dnstt_sessions"; then
-    (crontab -l 2>/dev/null; echo "*/1 * * * * /usr/bin/python3 $DIR/dnstt_sessions.py snapshot >/dev/null 2>&1") | crontab -
+if ! crontab -l 2>/dev/null | grep -q "slowdns_sessions"; then
+    (crontab -l 2>/dev/null; echo "*/1 * * * * /usr/bin/python3 $DIR/slowdns_sessions.py snapshot >/dev/null 2>&1") | crontab -
 fi
 
 if ! crontab -l 2>/dev/null | grep -q "systemctl.*restart.*natssh-ws"; then

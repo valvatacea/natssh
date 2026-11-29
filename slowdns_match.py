@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tampilkan rekap sesi DNSTT dari logs/dnstt_sessions.jsonl."""
+"""Tampilkan rekap sesi SlowDNS dari logs/slowdns_sessions.jsonl."""
 import datetime
 import json
 import os
@@ -12,7 +12,7 @@ except Exception:
     pass
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-STATE = os.path.join(BASE, "logs", "dnstt_sessions.jsonl")
+STATE = os.path.join(BASE, "logs", "slowdns_sessions.jsonl")
 
 
 def is_jualan(user):
@@ -41,10 +41,9 @@ def main():
     except (OSError, ValueError):
         pass
 
-    # Sesi tanpa auth (preauth timeout) ditampilkan sebagai informasi ringkas saja
     rows = [r for r in rows if r.get("user") not in (None, "?") and is_jualan(r["user"])]
     if not rows:
-        print("Belum ada sesi DNSTT yang berhasil login.")
+        print("Belum ada sesi SlowDNS yang berhasil login.")
         return
 
     groups = {}
@@ -52,7 +51,7 @@ def main():
         groups.setdefault(r.get("user", "?"), []).append(r)
 
     for user, items in sorted(groups.items()):
-        print("%s (DNSTT)" % user)
+        print("%s (SlowDNS)" % user)
         live = 0
         lu = ld = 0
         for i, r in enumerate(items[-8:], 1):
