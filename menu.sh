@@ -199,7 +199,7 @@ akun_baru() {
 do_hapus() {
     local user="$1"
     local exp=$(chage -l "$user" | grep "Account expires" | awk -F": " '{print $2}')
-    online=$(ps -eo user:40=,comm= | awk '$2=="sshd" && $1=="'"$user"'" {print}' | wc -l)
+    online=$(ps -eo user:40=,comm= | awk '$2 ~ /^sshd/ && $1=="'"$user"'" {print}' | wc -l)
     if [ "$online" -gt 0 ]; then
         echo -e "${YELLOW}Akan dihapus: ${CYAN}$user${NC} (Expired: $exp, online: ${online} perangkat)"
         read -p "Yakin hapus akun + putus $online sesi aktif? (y/N): " yakin
@@ -580,7 +580,7 @@ menu_akun() {
 
 sessi_online() {
     echo -e "${YELLOW}--- USER YANG SEDANG LOGIN ---${NC}"
-    ps -eo user:40=,comm= | awk '$2=="sshd" && $1!="root" {print $1}' | sort | uniq -c | while read count user; do
+    ps -eo user:40=,comm= | awk '$2 ~ /^sshd/ && $1!="root" {print $1}' | sort | uniq -c | while read count user; do
         if id "$user" &>/dev/null; then
             shell=$(awk -F: -v u="$user" '$1==u {print $7}' /etc/passwd)
             if [ "$shell" == "/bin/false" ]; then
@@ -628,7 +628,7 @@ autokill_manual() {
                 total_devices=$((total_devices + count))
             fi
         fi
-    done < <(ps -eo user:40=,comm= | awk '$2=="sshd" && $1!="root" {print $1}' | sort | uniq -c)
+    done < <(ps -eo user:40=,comm= | awk '$2 ~ /^sshd/ && $1!="root" {print $1}' | sort | uniq -c)
 
     if [ -z "$kick_list" ]; then
         echo -e "${GREEN}Tidak ada user yang melebihi batas ${max_login} perangkat.${NC}"
@@ -742,17 +742,17 @@ status_sistem() {
     top -bn1 | grep load | awk '{printf "CPU Load  : %.2f\n", $(NF-2)}'
     echo -e "Disk      : $(df -h / | awk 'NR==2{print $3 " / " $2 " (" $5 ")"}')"
     # ── RESOURCE SSH ──
-    local nsess=$(ps -eo user:40=,comm= | awk '$1!="root" && $2=="sshd" {c++} END{print c+0}')
+    local nsess=$(ps -eo user:40=,comm= | awk '$1!="root" && $2 ~ /^sshd/ {c++} END{print c+0}')
     local rss_ssh=0
-    for u in $(ps -eo user:40=,comm= | awk '$2=="sshd" && $1!="root" {print $1}' | sort -u); do
+    for u in $(ps -eo user:40=,comm= | awk '$2 ~ /^sshd/ && $1!="root" {print $1}' | sort -u); do
         local shell=$(awk -F: -v u="$u" '$1==u {print $7}' /etc/passwd 2>/dev/null)
         [ "$shell" == "/bin/false" ] || continue
-        local ru=$(ps -eo rss,user:40=,comm | awk -v u="$u" '$2==u && $3=="sshd" {s+=$1} END{printf "%d", s}')
+        local ru=$(ps -eo rss,user:40=,comm | awk -v u="$u" '$2==u && $3 ~ /^sshd/ {s+=$1} END{printf "%d", s}')
         rss_ssh=$((rss_ssh + ru))
     done
     rss_ssh=$((rss_ssh / 1024))
     local rss_ws=$(ps -eo rss,args | awk '/[w]s.py/ {s+=$1} END{printf "%d", s/1024}')
-    local nuser=$(ps -eo user:40=,comm= | awk '$2=="sshd" && $1!="root" {print $1}' | sort -u | wc -l)
+    local nuser=$(ps -eo user:40=,comm= | awk '$2 ~ /^sshd/ && $1!="root" {print $1}' | sort -u | wc -l)
     echo -e "${CYAN}── RESOURCE SSH ──${NC}"
     echo -e "Sesi aktif      : ${GREEN}${nsess:-0}${NC} (dari ${nuser:-0} akun)"
     echo -e "RAM sshd pelanggan : ${GREEN}${rss_ssh:-0}${NC} MB"
@@ -841,7 +841,7 @@ ws_peruser() {
             [ -z "$ep" ] && continue
             rows+="$user $ep\n"
         done
-    done < <(ps -eo user:40=,comm= | awk '$2=="sshd" && $1!="root" {print $1}' | sort -u)
+    done < <(ps -eo user:40=,comm= | awk '$2 ~ /^sshd/ && $1!="root" {print $1}' | sort -u)
     if [ -z "$rows" ]; then
         echo -e "${YELLOW}Tidak ada akun jualan yang sedang online.${NC}"
         return
