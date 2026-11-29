@@ -382,6 +382,13 @@ fi
 
 rm -f /etc/nginx/sites-enabled/default
 
+# Pastikan nginx.conf include sites-enabled/* (idempotent; Ubuntu biasanya sudah ada)
+if ! grep -q 'sites-enabled' /etc/nginx/nginx.conf 2>/dev/null; then
+    sed -i '/include \/etc\/nginx\/conf.d\/\*.conf;/a include /etc/nginx/sites-enabled/*;' /etc/nginx/nginx.conf
+fi
+# Hapus file include lama (dari versi sebelumnya) agar tidak dobel
+rm -f /etc/nginx/conf.d/natssh-sites.conf
+
 ssl_domain=${ssl_domain}
 if [ -z "$ssl_domain" ]; then
     read -p "Masukkan Domain/Host (contoh: id1.xenonblue.qzz.io): " ssl_domain

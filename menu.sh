@@ -2596,10 +2596,10 @@ conf_nginx_port() {
         fi
         mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/conf.d /etc/nginx/ssl
         if ! grep -q 'sites-enabled' /etc/nginx/nginx.conf 2>/dev/null; then
-            if [ ! -f /etc/nginx/conf.d/natssh-sites.conf ]; then
-                printf 'include /etc/nginx/sites-enabled/*;\n' > /etc/nginx/conf.d/natssh-sites.conf
-            fi
+            sed -i '/include \/etc\/nginx\/conf.d\/\*.conf;/a include /etc/nginx/sites-enabled/*;' /etc/nginx/nginx.conf
         fi
+        # Hapus file include lama (dari versi sebelumnya) agar tidak dobel
+        rm -f /etc/nginx/conf.d/natssh-sites.conf
         cat > "$conf_file" <<EOF
 server {
     listen ${new_port} ssl;
