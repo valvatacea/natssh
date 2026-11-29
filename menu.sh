@@ -862,8 +862,9 @@ menu_monitor() {
         echo "4. Puncak Koneksi WebSocket (slot)"
         echo "5. Riwayat Akun (live + sesi)"
         echo "6. Status Sistem"
+        echo "7. Riwayat DNSTT"
         echo -e "${RED}0. Kembali ke Menu Utama${NC}"
-        read -p "Pilih (0-6): " p || exit 0
+        read -p "Pilih (0-7): " p || exit 0
         case $p in
             1) sessi_online ;;
             2) autokill_manual ;;
@@ -871,6 +872,7 @@ menu_monitor() {
             4) ws_peak ;;
             5) ws_peruser ;;
             6) status_sistem ;;
+            7) python3 "$DIR/dnstt_match.py" ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}" ;;
         esac
