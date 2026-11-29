@@ -273,7 +273,9 @@ env_set "NATSSH_MAX_CONN_AGE" "3600"
 env_set "NATSSH_SSH_PORT" "22"
 env_set "MAX_LOGIN" "$max_login"
 env_set "NATSSH_MAX_PER_IP" "15"
-env_set "IFACE" "eth0"
+# Deteksi interface aktif (jangan hardcode eth0; di cloud sering ens5/eth1)
+DETECTED_IFACE="$(ip -o -4 route show to default 2>/dev/null | awk '{print $5}' | head -1)"
+env_set "IFACE" "${DETECTED_IFACE:-eth0}"
 env_set "MODE" "cdn-split"
 env_set "SUSPEND_MINUTES" "15"
 env_set "UP_CF" "100mbit"
@@ -535,7 +537,7 @@ else
 fi
 
 echo -e "\n[*] Menerbitkan sertifikat SSL via acme.sh (Cloudflare DNS challenge)..."
-"$HOME/.acme.sh/acme.sh" --issue --force --dns dns_cf -d "*.${root_domain}" -d "${root_domain}" \
+"$HOME/.acme.sh/acme.sh" --issue --force --dns dns_cf --keylength 2048 -d "*.${root_domain}" -d "${root_domain}" \
     --cert-file /etc/nginx/ssl/natssh.pem \
     --key-file /etc/nginx/ssl/natssh_key.pem \
     --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
@@ -725,6 +727,8 @@ else
     echo "Banner /etc/issue.net" >> /etc/ssh/sshd_config
 fi
 
+sed -i "/^[#[:space:]]*PasswordAuthentication[[:space:]]/d" /etc/ssh/sshd_config
+echo "PasswordAuthentication yes" >> /etc/ssh/sshd_config
 sed -i "/^[#[:space:]]*AllowTcpForwarding[[:space:]]/d" /etc/ssh/sshd_config
 echo "AllowTcpForwarding yes" >> /etc/ssh/sshd_config
 sed -i "/^[#[:space:]]*ClientAliveInterval[[:space:]]/d" /etc/ssh/sshd_config
