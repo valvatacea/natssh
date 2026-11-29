@@ -13,6 +13,17 @@ import sys
 import time
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+
+
+def is_jualan(user):
+    try:
+        for line in open("/etc/passwd"):
+            p = line.split(":")
+            if p[0] == user:
+                return p[6].strip() == "/bin/false"
+    except OSError:
+        pass
+    return False
 STATE = os.path.join(BASE, "logs", "dnstt_sessions.jsonl")
 UNIT = "natssh-dnstt"
 WINDOW = "-120min"
@@ -73,7 +84,7 @@ def sshd_sessions():
         if len(p) < 8:
             continue
         user, pid, comm = p[0], p[1], p[-1]
-        if user == "root" or not comm.startswith("sshd"):
+        if user == "root" or not comm.startswith("sshd") or not is_jualan(user):
             continue
         lstart = " ".join(p[2:-1])
         try:
@@ -97,7 +108,7 @@ def sshd_auth_users():
         if ts is None:
             continue
         m = re.search(r"Accepted password for (\S+) from", parts[1])
-        if m:
+        if m and is_jualan(m.group(1)):
             events.append((ts, m.group(1)))
     return events
 

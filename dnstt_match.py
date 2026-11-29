@@ -15,6 +15,17 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(BASE, "logs", "dnstt_sessions.jsonl")
 
 
+def is_jualan(user):
+    try:
+        for line in open("/etc/passwd"):
+            p = line.split(":")
+            if p[0] == user:
+                return p[6].strip() == "/bin/false"
+    except OSError:
+        pass
+    return False
+
+
 def mb(n):
     if not n:
         return "-"
@@ -31,7 +42,7 @@ def main():
         pass
 
     # Sesi tanpa auth (preauth timeout) ditampilkan sebagai informasi ringkas saja
-    rows = [r for r in rows if r.get("user") not in (None, "?")]
+    rows = [r for r in rows if r.get("user") not in (None, "?") and is_jualan(r["user"])]
     if not rows:
         print("Belum ada sesi DNSTT yang berhasil login.")
         return
