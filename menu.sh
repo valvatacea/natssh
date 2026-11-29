@@ -3243,7 +3243,7 @@ After=network.target
 Type=simple
 User=root
 WorkingDirectory=${DIR}/dnstt
-ExecStart=/usr/local/bin/dnstt-server -udp :5300 -privkey-file ${DIR}/dnstt/server.key ${DNSTT_NS} 127.0.0.1:9000
+ExecStart=/usr/local/bin/dnstt-server -udp :5300 -privkey-file ${DIR}/dnstt/server.key ${DNSTT_NS} 127.0.0.1:22
 Restart=always
 RestartSec=3
 
