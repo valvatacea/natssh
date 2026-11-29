@@ -20,6 +20,45 @@ env_set() {
     fi
 }
 
+# ── Helper: email akun ACME (validasi + prompt bila hilang/tidak valid) ──
+email_acme_valid() {
+    local e="${1,,}"
+    [[ "$e" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || return 1
+    case "$e" in
+        *@example.com|*@example.org|*@example.net|*.test|*.invalid|*.localhost) return 1 ;;
+    esac
+    return 0
+}
+
+pastikan_email_acme() {
+    local conf="$HOME/.acme.sh/account.conf" cur email env_file="${DIR}/config/.env"
+    cur=$(grep -E '^ACCOUNT_EMAIL=' "$conf" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'")
+    if email_acme_valid "$cur"; then
+        return 0
+    fi
+    email="${ACME_Email:-${CF_Email:-}}"
+    if [ -z "$email" ] && [ -f "$env_file" ]; then
+        email=$(grep -E '^ACME_Email=' "$env_file" 2>/dev/null | tail -1 | cut -d= -f2-)
+        if [ -z "$email" ]; then
+            email=$(grep -E '^CF_Email=' "$env_file" 2>/dev/null | tail -1 | cut -d= -f2-)
+        fi
+    fi
+    if ! email_acme_valid "$email"; then
+        read -p "Email valid untuk akun ACME (notifikasi sertifikat): " email
+        if ! email_acme_valid "$email"; then
+            echo -e "${RED}Email tidak valid. Dibatalkan.${NC}"
+            return 1
+        fi
+    fi
+    if ! "$HOME/.acme.sh/acme.sh" --register-account --server letsencrypt -m "$email" >/dev/null 2>&1; then
+        echo -e "${RED}Gagal mendaftarkan email ke CA. Periksa koneksi.${NC}"
+        return 1
+    fi
+    env_set "ACME_Email" "$email"
+    echo -e "${GREEN}Email akun ACME tersimpan: ${email}${NC}"
+    return 0
+}
+
 # Ekstraksi root domain menggunakan Public Suffix List (unduh dari publicsuffix.org)
 extract_root_domain() {
     local domain="$1"
@@ -432,6 +471,7 @@ if [ -z "$acme_version" ]; then
     echo -e "${RED}Gagal menjalankan acme.sh. Periksa koneksi internet dan instalasi acme.sh.${NC}"; exit 1
 fi
 echo -e "${GREEN}acme.sh siap: $acme_version${NC}"
+if ! pastikan_email_acme; then exit 1; fi
 ## Fase 9: SSL & Konfigurasi Nginx (selesai)
 
 echo -e "\n[*] Muat variabel dari config/.env (jika ada)..."
@@ -507,13 +547,20 @@ else
 fi
 
 echo -e "\n[*] Menerbitkan sertifikat SSL via acme.sh (Cloudflare DNS challenge)..."
+mkdir -p /etc/nginx/ssl
+backup_dir="${DIR}/logs/ssl-backup/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$backup_dir"
+cp -a /etc/nginx/ssl/natssh*.pem "$backup_dir/" 2>/dev/null || true
+export CF_Token="${CF_Token:-}" CF_Key="${CF_Key:-}" CF_Email="${CF_Email:-}"
 "$HOME/.acme.sh/acme.sh" --issue --force --server letsencrypt --dns dns_cf --keylength 2048 -d "*.${root_domain}" -d "${root_domain}" \
     --cert-file /etc/nginx/ssl/natssh.pem \
     --key-file /etc/nginx/ssl/natssh_key.pem \
     --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
     --reloadcmd "systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx || true" || {
-    echo -e "${RED}Gagal menerbitkan sertifikat SSL.${NC}"; exit 1
-    }
+    echo -e "${RED}Gagal menerbitkan sertifikat SSL. Mengembalikan sertifikat lama...${NC}"
+    cp -a "$backup_dir"/natssh*.pem /etc/nginx/ssl/ 2>/dev/null || true
+    exit 1
+}
 
 cat > /etc/nginx/sites-available/natssh-ws <<EOF
 server {
