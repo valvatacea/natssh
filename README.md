@@ -7,7 +7,7 @@ NATSSH adalah ekosistem manajemen VPN SSH yang dirancang khusus untuk lingkungan
 ## ✨ Fitur Unggulan
 
 *   **Bypass Cloudflare (`ws.py` v2):** Menjembatani port NAT eksternal ke SSH lokal (port 22) dengan **rate-limit banjir pra-autentikasi** (default 10 koneksi/IP, 30 total; env `NATSSH_MAX_PER_IP`/`NATSSH_MAX_TOTAL`) — banjir scanner dari internet ditahan sebelum menyentuh `sshd` (mencegah insiden *MaxStartups throttling* yang membuat SSH "mati"). Koneksi, penolakan, dan kegagalan dicatat di `ws.log` dengan rotasi otomatis 500KB.
-*   **TLS Termination via Nginx:** Nginx terminate TLS di port publik (port stunnel lama) dan forward plain WS ke `ws.py` di `127.0.0.1:<NATSSH_WS_PORT>`. Sertifikat TLS diterbitkan melalui **Cloudflare API (acme.sh, DNS challenge)** dan disimpan di `/etc/nginx/ssl/natssh.{crt,key}`.
+*   **TLS Termination via Nginx:** Nginx terminate TLS di port publik (port stunnel lama) dan forward plain WS ke `ws.py` di `127.0.0.1:<NATSSH_WS_PORT>`. Sertifikat TLS diterbitkan melalui **Cloudflare API (acme.sh, DNS challenge)** dan disimpan di `/etc/nginx/ssl/natssh_fullchain.pem` + `/etc/nginx/ssl/natssh_key.pem`.
 *   **Menu Manajemen v4.0 (`menu.sh`):** Antarmuka terminal interaktif — buat akun, **browser daftar akun** (suspend/unsuspend/perpanjang/hapus di satu tempat, dengan konfirmasi + catatan audit), monitoring online/autokill/sistem, backup portabel, dan konfigurasi sistem.
 *   **Kartu Akun Siap Salin:** Setiap akun baru menampilkan blok DETAIL AKUN — Domain Cloudflare + Domain CloudFront (bila diatur), IP, Port WS, daftar port CDN, username/password, tanggal kedaluwarsa, dan limit perangkat.
 *   **Sistem Backup Portabel:** Mengekstrak seluruh akun aktif beserta kata sandi terenkripsinya menjadi satu skrip mandiri (`backup_akun_ssh.sh`, mode 700) yang siap di-*restore* di VPS mana pun.
@@ -30,8 +30,8 @@ Cloudflare (Origin Rule → Port NAT VPS)
     │
     ▼
 Nginx Reverse Proxy  ──┬── listen 0.0.0.0:<PORT_TLS> ssl
-                       │   ssl_certificate /etc/nginx/ssl/natssh.crt
-                       │   ssl_certificate_key /etc/nginx/ssl/natssh.key
+                       │   ssl_certificate /etc/nginx/ssl/natssh_fullchain.pem
+                       │   ssl_certificate_key /etc/nginx/ssl/natssh_key.pem
                        │   proxy_pass http://127.0.0.1:<PORT_BACKEND>
                        │   X-Forwarded-For, X-Real-IP, X-Forwarded-Port
     │ plain WS (localhost)
@@ -75,7 +75,7 @@ Installer juga akan:
 - Memasang acme.sh otomatis (jika belum ada)
 - Muat variabel dari `config/.env` (jika ada) — termasuk `CF_Token` / `CF_Key`
 - Meminta Cloudflare API Token untuk DNS challenge (jika tidak ada di env atau `.env`)
-- Menerbitkan sertifikat TLS wildcard via acme.sh (Cloudflare API)
+- Menerbitkan sertifikat TLS wildcard via acme.sh (Cloudflare API, CA: Let's Encrypt)
 - Memasang Nginx sebagai reverse proxy TLS
 - Menulis konfigurasi Nginx ke `/etc/nginx/sites-available/natssh-ws`
 - Menghapus Stunnel4 bila masih terpasang (migrasi otomatis)
@@ -99,8 +99,8 @@ server {
     listen 20885 ssl;
     server_name _;
 
-    ssl_certificate /etc/nginx/ssl/natssh.crt;
-    ssl_certificate_key /etc/nginx/ssl/natssh.key;
+    ssl_certificate /etc/nginx/ssl/natssh_fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/natssh_key.pem;
 
     location / {
         proxy_pass http://127.0.0.1:20185;

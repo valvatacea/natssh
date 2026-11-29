@@ -404,8 +404,23 @@ if [ -x "$HOME/.acme.sh/acme.sh" ]; then
     acme_version=$("$HOME/.acme.sh/acme.sh" --version 2>/dev/null | head -1)
     echo -e "${GREEN}acme.sh sudah terinstal: ${acme_version:-versi tidak terbaca}, lewati instalasi.${NC}"
 else
+    acme_email="${ACME_Email:-${CF_Email:-}}"
+    if [ -z "$acme_email" ] && [ -f "$DIR/config/.env" ]; then
+        acme_email=$(grep -E '^ACME_Email=' "$DIR/config/.env" 2>/dev/null | tail -1 | cut -d= -f2-)
+        if [ -z "$acme_email" ]; then
+            acme_email=$(grep -E '^CF_Email=' "$DIR/config/.env" 2>/dev/null | tail -1 | cut -d= -f2-)
+        fi
+    fi
+    if [ -z "$acme_email" ]; then
+        read -p "Email untuk akun ACME (notifikasi sertifikat, boleh kosong): " acme_email
+    fi
     echo -e "[*] Memasang acme.sh (belum ada)..."
-    curl https://get.acme.sh | sh -s email=admin@example.com
+    if [ -n "$acme_email" ]; then
+        curl https://get.acme.sh | sh -s email="$acme_email"
+    else
+        curl https://get.acme.sh | sh
+    fi
+    env_set "ACME_Email" "$acme_email"
 fi
 
 # Pemeriksaan acme.sh
@@ -492,11 +507,11 @@ else
 fi
 
 echo -e "\n[*] Menerbitkan sertifikat SSL via acme.sh (Cloudflare DNS challenge)..."
-"$HOME/.acme.sh/acme.sh" --issue --force --dns dns_cf --keylength 2048 -d "*.${root_domain}" -d "${root_domain}" \
+"$HOME/.acme.sh/acme.sh" --issue --force --server letsencrypt --dns dns_cf --keylength 2048 -d "*.${root_domain}" -d "${root_domain}" \
     --cert-file /etc/nginx/ssl/natssh.pem \
     --key-file /etc/nginx/ssl/natssh_key.pem \
     --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
-    --reloadcmd "systemctl reload nginx" || {
+    --reloadcmd "systemctl reload nginx || systemctl start nginx || true" || {
     echo -e "${RED}Gagal menerbitkan sertifikat SSL.${NC}"; exit 1
     }
 
@@ -633,7 +648,7 @@ if ! crontab -l 2>/dev/null | grep -q "systemctl.*restart.*natssh-ws"; then
 fi
 
 if ! crontab -l 2>/dev/null | grep -q "acme.sh --cron"; then
-    (crontab -l 2>/dev/null; echo "0 2 * * * /root/.acme.sh/acme.sh --cron --home /root/.acme.sh >> /var/log/acme-renew.log 2>&1") | crontab -
+    (crontab -l 2>/dev/null; echo "0 2 * * * $HOME/.acme.sh/acme.sh --cron --home $HOME/.acme.sh >> /var/log/acme-renew.log 2>&1") | crontab -
     echo -e "${GREEN}Cronjob acme.sh auto-renew berhasil ditambahkan (berjalan setiap jam 02:00).${NC}"
 else
     echo -e "${GREEN}Cronjob acme.sh auto-renew sudah ada.${NC}"
