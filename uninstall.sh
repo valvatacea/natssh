@@ -114,9 +114,9 @@ rm -f /usr/local/bin/natssh
 echo -e "${GREEN}Perintah 'natssh' dihapus.${NC}"
 
 echo -e "\n[*] Menghapus file skrip..."
-read -p "Apakah Anda ingin menghapus file menu.sh, ws.py, autokill.sh, dan install.sh? (y/n): " hapus_file
+read -p "Apakah Anda ingin menghapus file menu.sh, ws.py, autokill.sh, dan natssh.sh? (y/n): " hapus_file
 if [[ "$hapus_file" =~ ^[Yy]$ ]]; then
-    rm -f /root/natssh/menu.sh /root/natssh/ws.py /root/natssh/autokill.sh /root/natssh/install.sh /root/natssh/autokill_v2.sh /root/natssh/autobackup.sh /root/natssh/uninstall.sh /root/natssh/promo_rotate.sh /root/natssh/sess_audit.py /root/natssh/reap.py /root/natssh/audit_kill.py /root/natssh/ws_match.py /root/natssh/generate_cdn_geo.sh
+    rm -f /root/natssh/menu.sh /root/natssh/ws.py /root/natssh/autokill.sh /root/natssh/natssh.sh /root/natssh/natssh_amazonlinux.sh /root/natssh/slowdns.sh /root/natssh/slowdns_amazonlinux.sh /root/natssh/autokill_v2.sh /root/natssh/autobackup.sh /root/natssh/uninstall.sh /root/natssh/promo_rotate.sh /root/natssh/sess_audit.py /root/natssh/reap.py /root/natssh/audit_kill.py /root/natssh/ws_match.py /root/natssh/generate_cdn_geo.sh
     read -p "Hapus juga data (issue.net, ws.log, autokill.log, backup, slot banner, conf)? (y/N): " hapus_data
     if [[ "$hapus_data" =~ ^[Yy]$ ]]; then
         rm -f /etc/issue.net /root/natssh/logs/autokill.log /root/backup_akun_ssh.sh

@@ -96,9 +96,9 @@ rm -f /usr/local/bin/natssh
 echo -e "${GREEN}Perintah 'natssh' dihapus.${NC}"
 
 echo -e "\n[*] Menghapus file skrip natssh..."
-read -p "Hapus juga file di $DIR (menu.sh, ws.py, autokill.sh, install.sh, dll)? (y/N): " hapus_file
+read -p "Hapus juga file di $DIR (menu.sh, ws.py, autokill.sh, natssh.sh, dll)? (y/N): " hapus_file
 if [[ "$hapus_file" =~ ^[Yy]$ ]]; then
-    rm -f "$DIR/menu.sh" "$DIR/ws.py" "$DIR/autokill.sh" "$DIR/install.sh" "$DIR/install_amazonlinux.sh" "$DIR/install_dnstt.sh" "$DIR/install_dnstt_amazonlinux.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/uninstall_amazonlinux.sh" "$DIR/promo_rotate.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/generate_cdn_geo.sh" "$DIR/apply_speed.sh" "$DIR/unsuspend.sh"
+    rm -f "$DIR/menu.sh" "$DIR/ws.py" "$DIR/autokill.sh" "$DIR/natssh.sh" "$DIR/natssh_amazonlinux.sh" "$DIR/slowdns.sh" "$DIR/slowdns_amazonlinux.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/uninstall_amazonlinux.sh" "$DIR/promo_rotate.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/generate_cdn_geo.sh" "$DIR/apply_speed.sh" "$DIR/unsuspend.sh"
     read -p "Hapus juga data (logs, config, banners, limits, dnstt, .acme.sh)? (y/N): " hapus_data
     if [[ "$hapus_data" =~ ^[Yy]$ ]]; then
         rm -rf "$DIR/banners" "$DIR/logs" "$DIR/limits" "$DIR/dnstt" "$DIR/suspended"

@@ -1322,7 +1322,7 @@ conf_port() {
 # Ekstraksi root domain menggunakan Public Suffix List (unduh dari publicsuffix.org)
 conf_service() {
     if [ ! -f /etc/systemd/system/natssh-ws.service ]; then
-        echo -e "${RED}Service natssh-ws belum terpasang. Jalankan install.sh dulu.${NC}"
+        echo -e "${RED}Service natssh-ws belum terpasang. Jalankan natssh.sh dulu.${NC}"
         pause
         return
     fi
@@ -1416,7 +1416,7 @@ conf_service_direct() {
 
 conf_udpgw_service() {
     if ! systemctl list-unit-files 2>/dev/null | grep -q "natssh-udpgw@"; then
-        echo -e "${RED}Service natssh-udpgw belum terpasang. Jalankan install.sh dulu.${NC}"
+        echo -e "${RED}Service natssh-udpgw belum terpasang. Jalankan natssh.sh dulu.${NC}"
         pause
         return
     fi
@@ -2630,7 +2630,7 @@ conf_nginx_port() {
         return
     fi
     if [ ! -f "$conf_file" ]; then
-        echo -e "${YELLOW}File $conf_file tidak ditemukan. Membuat ulang dari template install.sh...${NC}"
+        echo -e "${YELLOW}File $conf_file tidak ditemukan. Membuat ulang dari template natssh.sh...${NC}"
         # Backend ws.py yang sedang berjalan (ambil dari log terakhir)
         ws_port=$(grep "mulai:" "$DIR/logs/ws.log" 2>/dev/null | tail -1 | sed -n 's/.*ws=\([0-9]*\).*/\1/p')
         if [ -z "$ws_port" ]; then

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installer terpisah untuk DNSTT server (SSH over DNS)
-# Dipanggil dari install.sh natssh atau dijalankan manual dari folder natssh.
+# Dipanggil dari natssh.sh atau dijalankan manual dari folder natssh.
 
 set -u
 
