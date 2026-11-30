@@ -3167,7 +3167,7 @@ conf_domain_cf_edit() {
 
 
 conf_slowdns_domain_edit() {
-    # SlowDNS Domain di kartu akun; SLOWDNS_DOMAIN di .env — target DNS record A
+    # SLOWDNS_DOMAIN = label domain di kartu akun, bukan A/glue. Binary pakai SLOWDNS_NS.
     local cur=${SLOWDNS_DOMAIN}
     echo -e "SlowDNS Domain saat ini: ${YELLOW}${cur:-BELUM DIATUR (baris tak tampil di kartu)}${NC}"
     read -p "SlowDNS Domain baru (kosong = hapus, 0 = batal): " h
@@ -3281,6 +3281,33 @@ conf_slowdns_keypair_regenerate() {
     fi
 }
 
+conf_slowdns_var_edit() {
+    local key="$1" label="$2" def="$3" cur value
+    muat_env
+    eval "cur=\${${key}:-}"
+    echo -e "${label} saat ini: ${YELLOW}${cur:-$def}${NC}"
+    read -p "${label} baru (Enter = biarkan, 0 = batal): " value
+    [ "$value" = "0" ] && return
+    [ -n "$value" ] || return
+    case "$key" in
+        SLOWDNS_UPSTREAM)
+            [[ "$value" == *:* && "$value" =~ ^[A-Za-z0-9_.:-]+$ ]] || { echo -e "${RED}Format upstream salah.${NC}"; return 1; } ;;
+        SLOWDNS_RECORD_TYPE)
+            [[ "$value" =~ ^(auto|1|2|3|4|5|6)$ ]] || { echo -e "${RED}Pilih auto atau 1-6.${NC}"; return 1; } ;;
+        SLOWDNS_MTU)
+            [[ "$value" =~ ^[0-9]+$ ]] && (( 10#$value >= 512 && 10#$value <= 65535 )) || { echo -e "${RED}MTU harus 512-65535.${NC}"; return 1; } ;;
+        SLOWDNS_LISTEN_IP)
+            [[ "$value" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { echo -e "${RED}Format IP salah.${NC}"; return 1; } ;;
+    esac
+    if grep -q "^${key}=" "${DIR}/config/.env" 2>/dev/null; then
+        sed -i "s|^${key}=.*|${key}=${value}|" "${DIR}/config/.env"
+    else
+        echo "${key}=${value}" >> "${DIR}/config/.env"
+    fi
+    muat_env
+    echo -e "${GREEN}${label} tersimpan: ${value}${NC}"
+}
+
 conf_slowdns_control() {
     # Kontrol service SlowDNS: status, start, stop, restart
     while true; do
@@ -3317,9 +3344,15 @@ conf_slowdns_control() {
         printf "  %-3s %-46s\n" "2." "Stop SlowDNS"
         printf "  %-3s %-46s\n" "3." "Restart SlowDNS"
         printf "  %-3s %-46s\n" "4." "Refresh Status"
-        printf "  %-3s %-46s\n" "5." "SlowDNS Nginx (SNI)"
+        printf "  %-3s %-46s\n" "5." "Edit NS"
+        printf "  %-3s %-46s\n" "6." "Edit Domain (label kartu)"
+        printf "  %-3s %-46s\n" "7." "Edit Upstream SSH"
+        printf "  %-3s %-46s\n" "8." "Edit Record Type"
+        printf "  %-3s %-46s\n" "9." "Edit MTU"
+        printf "  %-3s %-46s\n" "10." "Edit Listener IP"
+        printf "  %-3s %-46s\n" "11." "SlowDNS Nginx (SNI)"
         echo -e "${RED}0. Kembali${NC}"
-        read -p "Pilih (0-5): " p || exit 0
+        read -p "Pilih (0-11): " p || exit 0
         case $p in
             1)
                 if [ -z "${SLOWDNS_NS:-}" ]; then
@@ -3356,9 +3389,18 @@ conf_slowdns_control() {
                 fi
                 pause
                 ;;
-            4)
+            4) continue ;;
+            5) conf_slowdns_ns_edit; pause ;;
+            6) conf_slowdns_domain_edit; pause ;;
+            7) conf_slowdns_var_edit SLOWDNS_UPSTREAM "Upstream SSH" "127.0.0.1:22"; pause ;;
+            8) conf_slowdns_var_edit SLOWDNS_RECORD_TYPE "Record Type" "auto"; pause ;;
+            9) conf_slowdns_var_edit SLOWDNS_MTU "MTU" "1232"; pause ;;
+            10)
+                def_ip="$(ip -o -4 addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}')"
+                conf_slowdns_var_edit SLOWDNS_LISTEN_IP "Listener IP" "$def_ip"
+                pause
                 ;;
-            5) conf_slowdns_nginx ;;
+            11) conf_slowdns_nginx; pause ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}"; pause ;;
         esac
