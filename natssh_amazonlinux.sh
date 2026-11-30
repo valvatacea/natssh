@@ -930,7 +930,7 @@ fi
 read -p "Install SlowDNS server juga? (y/N): " install_slowdns
 if [[ "$install_slowdns" =~ ^[Yy]$ ]]; then
     if [ -x "$DIR/slowdns_amazonlinux.sh" ]; then
-        bash "$DIR/slowdns_amazonlinux.sh" "$ssl_domain"
+        bash "$DIR/slowdns_amazonlinux.sh"
     else
         echo -e "${RED}Gagal menyiapkan slowdns_amazonlinux.sh.${NC}"
     fi
