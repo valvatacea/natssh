@@ -3282,7 +3282,7 @@ conf_slowdns_keypair_regenerate() {
 }
 
 conf_slowdns_var_edit() {
-    local key="$1" label="$2" def="$3" cur value
+    local key="$1" label="$2" def="$3" cur value port
     muat_env
     eval "cur=\${${key}:-}"
     echo -e "${label} saat ini: ${YELLOW}${cur:-$def}${NC}"
@@ -3298,6 +3298,10 @@ conf_slowdns_var_edit() {
             [[ "$value" =~ ^[0-9]+$ ]] && (( 10#$value >= 512 && 10#$value <= 65535 )) || { echo -e "${RED}MTU harus 512-65535.${NC}"; return 1; } ;;
         SLOWDNS_LISTEN_IP)
             [[ "$value" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { echo -e "${RED}Format IP salah.${NC}"; return 1; } ;;
+        SLOWDNS_DISPATCH_LISTEN|SLOWDNS_SSH_TARGET|SLOWDNS_VMESS_TARGET|SLOWDNS_VLESS_TARGET|SLOWDNS_TROJAN_TARGET)
+            [[ "$value" =~ ^[0-9.]+:[0-9]{1,5}$ ]] || { echo -e "${RED}Format HOST:PORT salah.${NC}"; return 1; }
+            port="${value##*:}"
+            (( 10#$port >= 1 && 10#$port <= 65535 )) || { echo -e "${RED}Port harus 1-65535.${NC}"; return 1; } ;;
     esac
     if grep -q "^${key}=" "${DIR}/config/.env" 2>/dev/null; then
         sed -i "s|^${key}=.*|${key}=${value}|" "${DIR}/config/.env"
@@ -3334,6 +3338,78 @@ conf_slowdns_record_type_edit() {
     fi
     muat_env
     echo -e "${GREEN}Record Type tersimpan: ${val}${NC}"
+}
+
+conf_slowdns_dispatch_menu() {
+    local p val upstream
+    _set_dispatch_env() {
+        local k="$1" v="$2"
+        if grep -q "^${k}=" "${DIR}/config/.env" 2>/dev/null; then
+            sed -i "s|^${k}=.*|${k}=${v}|" "${DIR}/config/.env"
+        else
+            echo "${k}=${v}" >> "${DIR}/config/.env"
+        fi
+    }
+    while true; do
+        muat_env
+        clear
+        garis
+        echo -e "${YELLOW}   DISPATCHER SLOWDNS (SSH + XRAY)${NC}"
+        garis
+        echo -e "Status      : ${YELLOW}${SLOWDNS_DISPATCH_ENABLED:-0}${NC}"
+        echo -e "Listen      : ${YELLOW}${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}${NC}"
+        echo -e "SSH target  : ${YELLOW}${SLOWDNS_SSH_TARGET:-127.0.0.1:22}${NC}"
+        echo -e "VMess       : ${YELLOW}${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}${NC}"
+        echo -e "VLESS       : ${YELLOW}${SLOWDNS_VLESS_TARGET:-127.0.0.1:10002}${NC}"
+        echo -e "Trojan      : ${YELLOW}${SLOWDNS_TROJAN_TARGET:-127.0.0.1:10003}${NC}"
+        echo -e "Upstream    : ${YELLOW}${SLOWDNS_UPSTREAM:-127.0.0.1:22}${NC}"
+        garis
+        printf "  %-3s %-46s\n" "1." "Toggle dispatcher"
+        printf "  %-3s %-46s\n" "2." "Edit Listen"
+        printf "  %-3s %-46s\n" "3." "Edit SSH target"
+        printf "  %-3s %-46s\n" "4." "Edit VMess target"
+        printf "  %-3s %-46s\n" "5." "Edit VLESS target"
+        printf "  %-3s %-46s\n" "6." "Edit Trojan target"
+        printf "  %-3s %-46s\n" "7." "Sinkronkan Upstream dari status"
+        echo -e "${RED}0. Kembali${NC}"
+        read -p "Pilih (0-7): " p || return
+        case $p in
+            1)
+                if [[ "${SLOWDNS_DISPATCH_ENABLED:-0}" == "1" ]]; then
+                    val=0
+                    upstream="127.0.0.1:22"
+                else
+                    val=1
+                    upstream="${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}"
+                fi
+                _set_dispatch_env SLOWDNS_DISPATCH_ENABLED "$val"
+                _set_dispatch_env SLOWDNS_UPSTREAM "$upstream"
+                muat_env
+                echo -e "${GREEN}Dispatcher -> ${val}, upstream -> ${upstream}${NC}"
+                echo -e "${YELLOW}Restart service setelah konfirmasi.${NC}"
+                pause
+                ;;
+            2) conf_slowdns_var_edit SLOWDNS_DISPATCH_LISTEN "Listen" "127.0.0.1:20022"; pause ;;
+            3) conf_slowdns_var_edit SLOWDNS_SSH_TARGET "SSH target" "127.0.0.1:22"; pause ;;
+            4) conf_slowdns_var_edit SLOWDNS_VMESS_TARGET "VMess target" "127.0.0.1:10001"; pause ;;
+            5) conf_slowdns_var_edit SLOWDNS_VLESS_TARGET "VLESS target" "127.0.0.1:10002"; pause ;;
+            6) conf_slowdns_var_edit SLOWDNS_TROJAN_TARGET "Trojan target" "127.0.0.1:10003"; pause ;;
+            7)
+                if [[ "${SLOWDNS_DISPATCH_ENABLED:-0}" == "1" ]]; then
+                    upstream="${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}"
+                else
+                    upstream="127.0.0.1:22"
+                fi
+                _set_dispatch_env SLOWDNS_UPSTREAM "$upstream"
+                muat_env
+                echo -e "${GREEN}Upstream tersinkron: ${upstream}${NC}"
+                echo -e "${YELLOW}Restart slowdns.service setelah konfirmasi.${NC}"
+                pause
+                ;;
+            0) return ;;
+            *) echo -e "${RED}Pilihan tidak valid!${NC}"; pause ;;
+        esac
+    done
 }
 
 conf_slowdns_control() {
@@ -3377,8 +3453,9 @@ conf_slowdns_control() {
         printf "  %-3s %-46s\n" "7." "Edit MTU"
         printf "  %-3s %-46s\n" "8." "Edit Listener IP"
         printf "  %-3s %-46s\n" "9." "SlowDNS Nginx (SNI)"
+        printf "  %-3s %-46s\n" "10." "Dispatcher (SSH + Xray)"
         echo -e "${RED}0. Kembali${NC}"
-        read -p "Pilih (0-9): " p || exit 0
+        read -p "Pilih (0-10): " p || exit 0
         case $p in
             1)
                 if [ -z "${SLOWDNS_NS:-}" ]; then
@@ -3425,6 +3502,7 @@ conf_slowdns_control() {
                 pause
                 ;;
             9) conf_slowdns_nginx; pause ;;
+            10) conf_slowdns_dispatch_menu; pause ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}"; pause ;;
         esac
