@@ -11,7 +11,12 @@ YELLOW='\033[0;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
-BASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Resolve script directory (handles relative paths when run via SSH)
+SCRIPT_PATH="${BASH_SOURCE[0]}"
+if [[ "$SCRIPT_PATH" != /* ]]; then
+    SCRIPT_PATH="$PWD/$SCRIPT_PATH"
+fi
+BASE_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 ENV_FILE="${BASE_DIR}/slowdns.env"
 SERVICE="slowdns.service"
 DISPATCH_SERVICE="slowdns-dispatch.service"
