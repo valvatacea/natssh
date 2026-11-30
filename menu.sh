@@ -3358,7 +3358,7 @@ conf_slowdns_control() {
                 ;;
             4)
                 ;;
-            5) conf_slowdns_nginx ;;
+            5) conf_sni_nginx ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}"; pause ;;
         esac
@@ -3704,7 +3704,7 @@ terbitkan_ulang_sertifikat() {
     return 0
 }
 
-conf_slowdns_nginx() {
+conf_sni_nginx() {
     # Kelola route SNI/port Xray di /etc/nginx/stream.d/sni.conf
     local conf_dir="/etc/nginx/stream.d"
     local conf_file="${conf_dir}/sni.conf"
