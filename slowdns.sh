@@ -77,7 +77,7 @@ trap _rollback EXIT
 read -p "SlowDNS Host (contoh: d4.kkkumanami.my.id): " host_input
 host_input="$(echo "$host_input" | xargs)"
 [ -n "$host_input" ] || { echo -e "${RED}SlowDNS Host tidak wajib diisi.${NC}"; exit 1; }
-domain="$host_input"
+host="$host_input"
 
 sdd="${SLOWDNS_DOMAIN:-}"
 
@@ -151,8 +151,8 @@ fi
 echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, NS ${ns}) ..."
 # Tulis konfigurasi ke slowdns.env (sumber tunggal untuk semua variabel SlowDNS)
 cat > "$INSTALL_DIR/slowdns.env" <<EOF
-SLOWDNS_HOST="${domain}"
-SLOWDNS_DOMAIN="${ns}"
+SLOWDNS_HOST="${host}"
+SLOWDNS_DOMAIN="${sdd}"
 SLOWDNS_UPSTREAM_ADDR="${upstream}"
 SLOWDNS_UDP_ADDR="${listen_ip}:53"
 SLOWDNS_EXTRA_ARGS="-record-type ${record_type}"
