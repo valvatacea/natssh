@@ -1445,6 +1445,15 @@ conf_service_direct() {
     done
 }
 
+conf_slowdns_service() {
+    if [ ! -x "${DIR}/slowdns/menu-slowdns.sh" ]; then
+        echo -e "${RED}Menu SlowDNS tidak ditemukan: ${DIR}/slowdns/menu-slowdns.sh${NC}"
+        pause
+        return
+    fi
+    bash "${DIR}/slowdns/menu-slowdns.sh"
+}
+
 conf_udpgw_service() {
     if ! systemctl list-unit-files 2>/dev/null | grep -q "natssh-udpgw@"; then
         echo -e "${RED}Service natssh-udpgw belum terpasang. Jalankan natssh.sh dulu.${NC}"
@@ -3080,6 +3089,7 @@ menu_conf() {
         echo -e "${CYAN}  -- Layanan --${NC}"
         printf "  %-3s %-46s\n" "3." "Kontrol SSH WS"
         printf "  %-3s %-46s\n" "4." "Kontrol SSH Direct"
+        printf "  %-3s %-46s\n" "5." "Kontrol SlowDNS"
 
         printf "  %-3s %-46s\n" "6." "Kontrol UDPGW"
         printf "  %-3s %-46s\n" "7." "Kontrol Nginx"
@@ -3099,6 +3109,7 @@ menu_conf() {
             2) conf_ip ;;
             3) conf_service ;;
             4) conf_service_direct ;;
+            5) conf_slowdns_service ;;
 
             6) conf_udpgw_service ;;
             7) conf_nginx_service ;;
