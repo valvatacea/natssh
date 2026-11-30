@@ -47,8 +47,11 @@ systemctl daemon-reload
 systemctl stop slowdns.service 2>/dev/null || true
 systemctl disable slowdns.service 2>/dev/null || true
 rm -f /etc/systemd/system/slowdns.service
+systemctl stop slowdns-dispatch.service 2>/dev/null || true
+systemctl disable slowdns-dispatch.service 2>/dev/null || true
+rm -f /etc/systemd/system/slowdns-dispatch.service
 systemctl daemon-reload 2>/dev/null || true
-echo -e "${GREEN}Service natssh-dnstt dan slowdns dihapus.${NC}"
+echo -e "${GREEN}Service natssh-dnstt, slowdns, dan slowdns-dispatch dihapus.${NC}"
 
 echo -e "\n[*] Menghapus binary badvpn-udpgw & dnstt..."
 rm -f /usr/local/bin/badvpn-udpgw
@@ -112,9 +115,10 @@ echo -e "${GREEN}Perintah 'natssh' dihapus.${NC}"
 echo -e "\n[*] Menghapus file skrip natssh..."
 read -p "Hapus juga file di $DIR (menu.sh, ws.py, autokill.sh, natssh.sh, dll)? (y/N): " hapus_file
 if [[ "$hapus_file" =~ ^[Yy]$ ]]; then
-    rm -f "$DIR/menu.sh" "$DIR/ws.py" "$DIR/autokill.sh" "$DIR/natssh.sh" "$DIR/natssh_amazonlinux.sh" "$DIR/slowdns.sh" "$DIR/slowdns_amazonlinux.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/uninstall_amazonlinux.sh" "$DIR/promo_rotate.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/generate_cdn_geo.sh" "$DIR/apply_speed.sh" "$DIR/unsuspend.sh"
+    rm -f "$DIR/menu.sh" "$DIR/ws.py" "$DIR/autokill.sh" "$DIR/natssh.sh" "$DIR/natssh_amazonlinux.sh" "$DIR/slowdns.sh" "$DIR/slowdns_amazonlinux.sh" "$DIR/slowdns_dispatch.py" "$DIR/slowdns_dispatch_history.py" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/uninstall_amazonlinux.sh" "$DIR/promo_rotate.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/generate_cdn_geo.sh" "$DIR/apply_speed.sh" "$DIR/unsuspend.sh"
     read -p "Hapus juga data (logs, config, banners, limits, dnstt, .acme.sh)? (y/N): " hapus_data
     if [[ "$hapus_data" =~ ^[Yy]$ ]]; then
+        rm -f "$DIR/logs/slowdns_dispatch.jsonl"
         rm -rf "$DIR/banners" "$DIR/logs" "$DIR/limits" "$DIR/dnstt" "$DIR/slowdns" "$DIR/suspended"
         rm -f "$DIR/config/host.conf" "$DIR/config/port.conf" "$DIR/config/ip.conf" "$DIR/config/hide_ip.conf" "$DIR/config/suspend_minutes.conf" "$DIR/config/cdn_geo.conf" "$DIR/config/cf_ips.cache" "$DIR/config/cfront_ips.cache" "$DIR/config/host_cf.conf" "$DIR/config/.env" "$DIR/config/promo"
         echo -e "${GREEN}Data natssh terhapus (acme.sh/.acme.sh dipertahankan).${NC}"
