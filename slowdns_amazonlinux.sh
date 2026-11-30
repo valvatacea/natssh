@@ -96,10 +96,10 @@ else
     [ -n "$upstream_input" ] && upstream="$upstream_input"
 fi
 
-record_type="${SLOWDNS_RECORD_TYPE:-auto}"
+record_type="${SLOWDNS_EXTRA_ARGS:-auto}"
 
 # Hindari auto :53 karena systemd-resolved memakai 127.0.0.53/54.
-listen_ip="${SLOWDNS_LISTEN_IP:-}"
+listen_ip="${SLOWDNS_UDP_ADDR:-}"
 if [ -z "$listen_ip" ]; then
     listen_ip="$(ip -o -4 addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}')"
 fi
@@ -136,10 +136,8 @@ SLOWDNS_DOMAIN="${sdd}"
 SLOWDNS_UPSTREAM_ADDR="${upstream}"
 SLOWDNS_UDP_ADDR="${listen_ip}:53"
 SLOWDNS_EXTRA_ARGS="-record-type ${record_type}"
-SLOWDNS_RECORD_TYPE="${record_type}"
 SLOWDNS_PRIVKEY_FILE="$INSTALL_DIR/server.key"
 SLOWDNS_PUBKEY=""
-SLOWDNS_LISTEN_IP="${listen_ip}"
 EOF
 chmod 0600 "$INSTALL_DIR/slowdns.env"
 bash "$INSTALL_DIR/install.sh" install
