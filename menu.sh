@@ -3202,120 +3202,8 @@ conf_domain_cf_edit() {
 }
 
 
-conf_slowdns_domain_edit() {
-    # SLOWDNS_DOMAIN = host A record DNS-only (grey) ke IP VPS, bukan self-glue. Binary pakai SLOWDNS_NS.
-    local cur=${SLOWDNS_DOMAIN}
-    echo -e "SlowDNS Domain saat ini: ${YELLOW}${cur:-BELUM DIATUR (baris tak tampil di kartu)}${NC}"
-    read -p "SlowDNS Domain baru (kosong = kosongkan nilai, 0 = batal): " h
-    [ "$h" = "0" ] && { echo -e "${YELLOW}Dibatalkan.${NC}"; return; }
-    if [ -z "$h" ]; then
-        if grep -q "^SLOWDNS_DOMAIN=" "${DIR}/config/.env" 2>/dev/null; then
-            sed -i "s|^SLOWDNS_DOMAIN=.*|SLOWDNS_DOMAIN=|" "${DIR}/config/.env"
-        else
-            echo "SLOWDNS_DOMAIN=" >> "${DIR}/config/.env"
-        fi
-        muat_env
-        echo -e "${GREEN}SlowDNS Domain dikosongkan — baris 'SlowDNS Domain' tak tampil di kartu.${NC}"
-        echo -e "${YELLOW}Update DNS record A ke domain baru jika diperlukan.${NC}"
-    elif ! [[ "$h" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
-        echo -e "${RED}Gagal: format domain salah!${NC}"
-    else
-        if [ -f "${DIR}/config/.env" ]; then
-            if grep -q "^SLOWDNS_DOMAIN=" "${DIR}/config/.env"; then
-                sed -i "s|^SLOWDNS_DOMAIN=.*|SLOWDNS_DOMAIN=$h|" "${DIR}/config/.env"
-            else
-                echo "SLOWDNS_DOMAIN=$h" >> "${DIR}/config/.env"
-            fi
-        else
-            echo "SLOWDNS_DOMAIN=$h" > "${DIR}/config/.env"
-        fi
-        muat_env
-        echo -e "${GREEN}SlowDNS Domain tersimpan: $h${NC}"
-        echo -e "${YELLOW}Buat/update DNS record A: $h -> IP VPS.${NC}"
-    fi
-}
 
-conf_slowdns_ns_edit() {
-    # SlowDNS NS di kartu akun; SLOWDNS_NS di .env — wajib untuk service
-    local cur=${SLOWDNS_NS}
-    echo -e "SlowDNS NS saat ini: ${YELLOW}${cur:-BELUM DIATUR}${NC}"
-    read -p "SlowDNS NS baru (kosong = kosongkan nilai, 0 = batal): " h
-    [ "$h" = "0" ] && { echo -e "${YELLOW}Dibatalkan.${NC}"; return; }
-    if [ -z "$h" ]; then
-        if grep -q "^SLOWDNS_NS=" "${DIR}/config/.env" 2>/dev/null; then
-            sed -i "s|^SLOWDNS_NS=.*|SLOWDNS_NS=|" "${DIR}/config/.env"
-        else
-            echo "SLOWDNS_NS=" >> "${DIR}/config/.env"
-        fi
-        muat_env
-        echo -e "${YELLOW}SlowDNS NS dikosongkan; kartu akun menyembunyikan label NS.${NC}"
-        local yakin
-        read -p "Hentikan dan nonaktifkan slowdns.service sekarang? (y/N): " yakin || true
-        if [[ "$yakin" =~ ^[Yy]$ ]]; then
-            systemctl stop slowdns >/dev/null 2>&1 || true
-            systemctl disable slowdns >/dev/null 2>&1 || true
-            rm -f /etc/systemd/system/slowdns.service
-            systemctl daemon-reload >/dev/null 2>&1 || true
-            echo -e "${YELLOW}Service slowdns dihentikan dan dinonaktifkan.${NC}"
-        else
-            echo -e "${YELLOW}Service belum diubah.${NC}"
-        fi
-        echo -e "${RED}Peringatan: isi NS lagi sebelum start.${NC}"
-    elif ! [[ "$h" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
-        echo -e "${RED}Gagal: format NS salah!${NC}"
-    else
-        if [ -f "${DIR}/config/.env" ]; then
-            if grep -q "^SLOWDNS_NS=" "${DIR}/config/.env"; then
-                sed -i "s|^SLOWDNS_NS=.*|SLOWDNS_NS=$h|" "${DIR}/config/.env"
-            else
-                echo "SLOWDNS_NS=$h" >> "${DIR}/config/.env"
-            fi
-        else
-            echo "SLOWDNS_NS=$h" > "${DIR}/config/.env"
-        fi
-        muat_env
-        echo -e "${GREEN}SlowDNS NS tersimpan: $h${NC}"
-        if [ -x "${DIR}/slowdns/slowdns" ] && [ -s "${DIR}/slowdns/server.key" ]; then
-            _konfirmasi_restart_slowdns
-        else
-            echo -e "${YELLOW}SlowDNS binary/key belum ada. NS disimpan; install SlowDNS dulu.${NC}"
-        fi
-    fi
-}
 
-conf_slowdns_keypair_regenerate() {
-    # Regenerate keypair SlowDNS, bukan edit pubkey bebas
-    if [ ! -x "${DIR}/slowdns/slowdns" ]; then
-        echo -e "${RED}Binary SlowDNS belum terpasang.${NC}"
-        return 1
-    fi
-    mkdir -p "${DIR}/slowdns"
-    rm -f "${DIR}/slowdns/server.key" "${DIR}/slowdns/server.pub"
-    "${DIR}/slowdns/slowdns" -gen-key -privkey-file "${DIR}/slowdns/server.key" -pubkey-file "${DIR}/slowdns/server.pub" >/dev/null 2>&1
-    if [ ! -s "${DIR}/slowdns/server.key" ] || [ ! -s "${DIR}/slowdns/server.pub" ]; then
-        echo -e "${RED}Gagal generate keypair SlowDNS.${NC}"
-        return 1
-    fi
-    local pubkey
-    pubkey=$(tr -d '[:space:]' < "${DIR}/slowdns/server.pub")
-    if [ -f "${DIR}/config/.env" ]; then
-        if grep -q "^SLOWDNS_PUBKEY=" "${DIR}/config/.env"; then
-            sed -i "s|^SLOWDNS_PUBKEY=.*|SLOWDNS_PUBKEY=$pubkey|" "${DIR}/config/.env"
-        else
-            echo "SLOWDNS_PUBKEY=$pubkey" >> "${DIR}/config/.env"
-        fi
-    else
-        echo "SLOWDNS_PUBKEY=$pubkey" > "${DIR}/config/.env"
-    fi
-    muat_env
-    echo -e "${GREEN}Keypair SlowDNS dibuat ulang.${NC}"
-    echo -e "PubKey: ${YELLOW}${pubkey}${NC}"
-    if [ -n "${SLOWDNS_NS:-}" ]; then
-        _konfirmasi_restart_slowdns
-    else
-        echo -e "${YELLOW}NS kosong, service tidak dijalankan.${NC}"
-    fi
-}
 
 _konfirmasi_restart_slowdns() {
     local jawab
@@ -3972,25 +3860,16 @@ terbitkan_ulang_sertifikat() {
 conf_domain() {
     # satu pintu domain: Cloudflare (biasa) + CloudFront + SlowDNS — ke kartu akun
     while true; do
-        local cur curcf curdn curns curpk
+        local cur curcf
         cur=${DOMAIN}
         curcf=${DOMAIN_CF}
-        curdn=${SLOWDNS_DOMAIN}
-        curns=${SLOWDNS_NS}
-        curpk=${SLOWDNS_PUBKEY}
-        echo -e "1. Domain (Cloudflare) : ${GREEN}${cur:-OTOMATIS (IP publik)}${NC}"
+        echo -e "1. Domain Cloudflare : ${GREEN}${cur:-OTOMATIS (IP publik)}${NC}"
         echo -e "2. Domain CloudFront   : ${GREEN}${curcf:-BELUM DIATUR}${NC}"
-        echo -e "3. SlowDNS Domain        : ${GREEN}${curdn:-BELUM DIATUR}${NC}"
-        echo -e "4. SlowDNS NS            : ${GREEN}${curns:-BELUM DIATUR}${NC}"
-        echo -e "5. SlowDNS PubKey (regen): ${GREEN}${curpk:-BELUM DIATUR}${NC}"
         echo -e "${RED}0. Kembali${NC}"
-        read -p "Pilih (0-5): " p || exit 0
+        read -p "Pilih (0-2): " p || exit 0
         case $p in
             1) conf_domain_edit ;;
             2) conf_domain_cf_edit ;;
-            3) conf_slowdns_domain_edit ;;
-            4) conf_slowdns_ns_edit ;;
-            5) conf_slowdns_keypair_regenerate ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}" ;;
         esac
