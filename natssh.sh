@@ -877,11 +877,6 @@ exec $DIR/menu.sh \$@
 EOF
 chmod +x /usr/local/bin/natssh
 echo -e "${GREEN}Perintah 'natssh' telah dibuat. Ketik 'natssh' untuk membuka menu.${NC}"
-
-# Tandai natssh sukses agar hook DNSTT tidak memicu rollback .env
-INSTALL_SUKSES=1
-rm -f "$DIR/config/.env.bak"
-
 echo -e "\n[*] SlowDNS server (opsional)..."
 if [ ! -f "$DIR/slowdns.sh" ]; then
     wget -qO "$DIR/slowdns.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns.sh
@@ -895,6 +890,10 @@ if [[ "$install_slowdns" =~ ^[Yy]$ ]]; then
         echo -e "${RED}Gagal menyiapkan slowdns.sh.${NC}"
     fi
 fi
+
+# Tandai natssh sukses agar hook DNSTT tidak memicu rollback .env (hanya setelah slowdns selesai)
+INSTALL_SUKSES=1
+rm -f "$DIR/config/.env.bak"
 
 echo -e "\n${CYAN}================================================${NC}"
 echo -e "${GREEN} INSTALASI SELESAI!                             ${NC}"
