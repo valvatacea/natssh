@@ -110,8 +110,9 @@ nginx_was_active=0
 systemctl is-active --quiet nginx 2>/dev/null && nginx_was_active=1
 rm -f /etc/nginx/sites-enabled/natssh* /etc/nginx/sites-available/natssh*
 rm -f /etc/nginx/conf.d/cdn-label.conf
-rm -f /etc/nginx/stream.conf /etc/nginx/stream.d/ssh_direct.conf \
-      /etc/nginx/stream.d/dnstt.conf /etc/nginx/stream.d/sni.conf
+rm -f /etc/nginx/stream.conf
+rm -f /etc/nginx/stream.d/*natssh* /etc/nginx/stream.d/*dnstt* \
+      /etc/nginx/stream.d/*sni* /etc/nginx/stream.d/*ssh_direct*
 rm -f /etc/nginx/ssl/*natssh* /etc/nginx/ssl/*NATSSH*
 rmdir /etc/nginx/ssl >/dev/null 2>&1 || true
 sed -i '/include[[:space:]]*\/etc\/nginx\/stream\.conf;/d' /etc/nginx/nginx.conf 2>/dev/null || true
