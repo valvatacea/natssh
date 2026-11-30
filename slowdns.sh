@@ -148,7 +148,7 @@ if [ ! -s "$INSTALL_DIR/server.key" ]; then
     chmod 0644 "$INSTALL_DIR/server.pub" 2>/dev/null || true
 fi
 
-echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, NS ${ns}) ..."
+echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, NS ${sdd}) ..."
 # Tulis konfigurasi ke slowdns.env (sumber tunggal untuk semua variabel SlowDNS)
 cat > "$INSTALL_DIR/slowdns.env" <<EOF
 SLOWDNS_HOST="${host}"
@@ -214,6 +214,6 @@ trap - EXIT
 
 echo -e "\n${GREEN}SlowDNS siap.${NC}"
 echo -e "Service : ${YELLOW}systemctl status slowdns${NC}"
-echo -e "NS      : ${GREEN}${ns}${NC}"
+echo -e "NS      : ${GREEN}${sdd}${NC}"
 echo -e "PubKey  : ${GREEN}${pubkey}${NC}"
 echo -e "${YELLOW}Pastikan DNS dan UDP 53 publik sudah diarahkan ke VPS oleh kamu.${NC}"
