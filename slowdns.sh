@@ -156,10 +156,8 @@ SLOWDNS_DOMAIN="${sdd}"
 SLOWDNS_UPSTREAM_ADDR="${upstream}"
 SLOWDNS_UDP_ADDR="${listen_ip}:53"
 SLOWDNS_EXTRA_ARGS="-record-type ${record_type}"
-SLOWDNS_RECORD_TYPE="${record_type}"
 SLOWDNS_PRIVKEY_FILE="$INSTALL_DIR/server.key"
 SLOWDNS_PUBKEY=""
-SLOWDNS_LISTEN_IP="${listen_ip}"
 EOF
 chmod 0600 "$INSTALL_DIR/slowdns.env"
 bash "$INSTALL_DIR/install.sh" install
