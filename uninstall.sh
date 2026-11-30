@@ -49,6 +49,9 @@ rm -f /etc/systemd/system/natssh-dnstt.service
 systemctl stop slowdns.service 2>/dev/null || true
 systemctl disable slowdns.service 2>/dev/null || true
 rm -f /etc/systemd/system/slowdns.service
+systemctl stop slowdns-dispatch.service 2>/dev/null || true
+systemctl disable slowdns-dispatch.service 2>/dev/null || true
+rm -f /etc/systemd/system/slowdns-dispatch.service
 systemctl daemon-reload 2>/dev/null || true
 IFACE="${IFACE:-$(ip -o -4 route show to default 2>/dev/null | awk '{print $5; exit}')}"
 if [ -n "$IFACE" ] && command -v iptables >/dev/null 2>&1; then
@@ -136,12 +139,13 @@ echo -e "${GREEN}Perintah 'natssh' dihapus.${NC}"
 echo -e "\n[*] Menghapus file skrip..."
 read -p "Apakah Anda ingin menghapus file menu.sh, ws.py, autokill.sh, dan natssh.sh? (y/n): " hapus_file
 if [[ "$hapus_file" =~ ^[Yy]$ ]]; then
-    rm -f /root/natssh/menu.sh /root/natssh/ws.py /root/natssh/autokill.sh /root/natssh/natssh.sh /root/natssh/natssh_amazonlinux.sh /root/natssh/slowdns.sh /root/natssh/slowdns_amazonlinux.sh /root/natssh/autokill_v2.sh /root/natssh/autobackup.sh /root/natssh/uninstall.sh /root/natssh/promo_rotate.sh /root/natssh/sess_audit.py /root/natssh/reap.py /root/natssh/audit_kill.py /root/natssh/ws_match.py /root/natssh/generate_cdn_geo.sh
+    rm -f /root/natssh/menu.sh /root/natssh/ws.py /root/natssh/autokill.sh /root/natssh/natssh.sh /root/natssh/natssh_amazonlinux.sh /root/natssh/slowdns.sh /root/natssh/slowdns_amazonlinux.sh /root/natssh/slowdns_dispatch.py /root/natssh/slowdns_dispatch_history.py /root/natssh/autokill_v2.sh /root/natssh/autobackup.sh /root/natssh/uninstall.sh /root/natssh/promo_rotate.sh /root/natssh/sess_audit.py /root/natssh/reap.py /root/natssh/audit_kill.py /root/natssh/ws_match.py /root/natssh/generate_cdn_geo.sh
     read -p "Hapus juga data (issue.net, ws.log, autokill.log, backup, slot banner, conf)? (y/N): " hapus_data
     if [[ "$hapus_data" =~ ^[Yy]$ ]]; then
         rm -f /etc/issue.net /root/natssh/logs/autokill.log /root/backup_akun_ssh.sh
         rm -rf /root/natssh/banners /root/natssh/logs/ws.log /etc/nginx/ssl /root/.acme.sh
         rm -f /root/natssh/config/host.conf /root/natssh/config/port.conf /root/natssh/config/ip.conf /root/natssh/config/hide_ip.conf /root/natssh/config/suspend_minutes.conf /root/natssh/config/cdn_geo.conf /root/natssh/config/cf_ips.cache /root/natssh/config/cfront_ips.cache /root/natssh/config/host_cf.conf /root/natssh/config/.env
+        rm -f /root/natssh/logs/slowdns_dispatch.jsonl
         rm -rf /root/natssh/limits /root/natssh/logs/conns.json /root/natssh/logs/audit_state.json /root/natssh/logs/audit_sess.log /root/natssh/logs/api.log /root/natssh/logs/autobackup.log /root/natssh/logs/promo.log /root/natssh/config/promo /root/natssh/dnstt /root/natssh/slowdns
         echo -e "${GREEN}Data banner/log/backup terhapus.${NC}"
     else

@@ -67,9 +67,9 @@ _rollback() {
 trap _rollback EXIT
 
 # Semua variabel dipertahankan; tidak ada yang dihapus.
-domain="${SLOWDNS_DOMAIN:-${DOMAIN:-}}"
+domain="${SLOWDNS_HOST:-${DOMAIN:-}}"
 domain="$(echo "$domain" | xargs)"
-[ -n "$domain" ] || { echo -e "${RED}SLOWDNS_DOMAIN / DOMAIN wajib diisi.${NC}"; exit 1; }
+[ -n "$domain" ] || { echo -e "${RED}SLOWDNS_HOST / DOMAIN wajib diisi.${NC}"; exit 1; }
 
 ns="${SLOWDNS_NS:-}"
 read -p "SlowDNS NS (kosong = pakai nilai di .env): " ns_input
@@ -78,10 +78,15 @@ ns_input="$(echo "$ns_input" | xargs)"
 [ -n "$ns" ] || { echo -e "${RED}NS wajib diisi.${NC}"; exit 1; }
 [[ "$ns" =~ ^[a-zA-Z0-9.-]{3,100}$ ]] || { echo -e "${RED}Format NS salah.${NC}"; exit 1; }
 
-upstream="${SLOWDNS_UPSTREAM:-127.0.0.1:22}"
-read -p "Upstream SSH [$upstream]: " upstream_input
-upstream_input="$(echo "$upstream_input" | xargs)"
-[ -n "$upstream_input" ] && upstream="$upstream_input"
+if [ "${SLOWDNS_DISPATCH_ENABLED:-0}" = "1" ]; then
+    upstream="${SLOWDNS_UPSTREAM:-${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}}"
+    echo -e "${YELLOW}Dispatcher aktif — upstream dikunci ke ${upstream} (tidak ditanya/ diubah).${NC}"
+else
+    upstream="${SLOWDNS_UPSTREAM:-127.0.0.1:22}"
+    read -p "Upstream SSH [$upstream]: " upstream_input
+    upstream_input="$(echo "$upstream_input" | xargs)"
+    [ -n "$upstream_input" ] && upstream="$upstream_input"
+fi
 
 record_type="${SLOWDNS_RECORD_TYPE:-auto}"
 
@@ -113,55 +118,44 @@ printf '%s\n%s\n%s\n%s\n' "$listen_ip" "53" "$ns" "$upstream" | bash "$INSTALL_D
 [ -s "$INSTALL_DIR/server.pub" ] || { echo -e "${RED}server.pub tidak dibuat.${NC}"; exit 1; }
 pubkey="$(tr -d '[:space:]' < "$INSTALL_DIR/server.pub")"
 
-env_set "SLOWDNS_DOMAIN" "$domain"
+env_set "SLOWDNS_HOST" "$domain"
 env_set "SLOWDNS_NS" "$ns"
 env_set "SLOWDNS_UPSTREAM" "$upstream"
 env_set "SLOWDNS_RECORD_TYPE" "$record_type"
 env_set "SLOWDNS_LISTEN_IP" "$listen_ip"
 env_set "SLOWDNS_PUBKEY" "$pubkey"
 
-if ! grep -q '^SLOWDNS_EXTRA_ARGS=' "$INSTALL_DIR/slowdns.env" 2>/dev/null; then
-    echo "SLOWDNS_EXTRA_ARGS=\"-record-type ${record_type}\"" >> "$INSTALL_DIR/slowdns.env"
+# Dispatcher SSH + Xray — unit dipasang tapi TIDAK di-start / di-enable di sini.
+DISPATCH_SCRIPT="${DIR}/slowdns_dispatch.py"
+DISPATCH_UNIT="/etc/systemd/system/slowdns-dispatch.service"
+PYTHON_BIN="$(command -v python3 || true)"
+if [ -f "$DISPATCH_SCRIPT" ] && [ -n "$PYTHON_BIN" ]; then
+    chmod 0755 "$DISPATCH_SCRIPT"
+    cat > "$DISPATCH_UNIT" <<EOF
+[Unit]
+Description=SlowDNS dispatcher (SSH + Xray)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=${DIR}
+ExecStart=${PYTHON_BIN} ${DISPATCH_SCRIPT}
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    echo -e "${YELLOW}Dispatcher: unit terpasang, belum di-start. Aktifkan lewat menu setelah konfirmasi.${NC}"
+else
+    echo -e "${YELLOW}Dispatcher: script/python3 tidak ada, unit tidak dibuat.${NC}"
 fi
 
-# Router SNI Xray — dilepas dari nama DNSTT, tapi tidak menyentuh SSH Direct inline di stream.conf.
-mkdir -p /etc/nginx/stream.d
-read -p "VMess SNI domain (kosong skip): " vmess_domain
-read -p "VMess port [10001]: " vmess_port
-vmess_port=${vmess_port:-10001}
-read -p "VLESS SNI domain (kosong skip): " vless_domain
-read -p "VLESS port [10002]: " vless_port
-vless_port=${vless_port:-10002}
-read -p "Trojan SNI domain (kosong skip): " trojan_domain
-read -p "Trojan port [10003]: " trojan_port
-trojan_port=${trojan_port:-10003}
-
-{
-    echo "map \$ssl_preread_server_name \$sni_backend {"
-    [ -n "$vmess_domain" ] && echo "    ${vmess_domain}   127.0.0.1:${vmess_port};"
-    [ -n "$vless_domain" ] && echo "    ${vless_domain}   127.0.0.1:${vless_port};"
-    [ -n "$trojan_domain" ] && echo "    ${trojan_domain}  127.0.0.1:${trojan_port};"
-    echo "    default            127.0.0.1:22;"
-    echo "}"
-    echo ""
-    echo "server {"
-    echo "    listen 127.0.0.1:9000;"
-    echo "    proxy_pass \$sni_backend;"
-    echo "    ssl_preread on;"
-    echo "}"
-} > /etc/nginx/stream.d/sni.conf
-
-if nginx -t >/dev/null 2>&1; then
-    read -p "Restart nginx sekarang? (y/N): " restart_nginx
-    if [[ "$restart_nginx" =~ ^[Yy]$ ]]; then
-        systemctl restart nginx >/dev/null 2>&1 || true
-        echo -e "${GREEN}Nginx direstart.${NC}"
-    else
-        echo -e "${YELLOW}Nginx belum direstart. Lakukan manual setelah siap.${NC}"
-    fi
-else
-    rm -f /etc/nginx/stream.d/sni.conf
-    echo -e "${RED}Config nginx invalid; sni.conf dihapus.${NC}"
+if ! grep -q '^SLOWDNS_EXTRA_ARGS=' "$INSTALL_DIR/slowdns.env" 2>/dev/null; then
+    echo "SLOWDNS_EXTRA_ARGS=\"-record-type ${record_type}\"" >> "$INSTALL_DIR/slowdns.env"
 fi
 
 if [ "$ENV_BACKUP" -eq 1 ]; then
