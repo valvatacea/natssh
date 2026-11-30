@@ -214,6 +214,10 @@ trap - EXIT
 
 echo -e "\n${GREEN}SlowDNS siap.${NC}"
 echo -e "Service : ${YELLOW}systemctl status slowdns${NC}"
-echo -e "SLOWDNS_DOMAIN : ${GREEN}${sdd}${NC}"
+echo -e "SLOWDNS_DOMAIN     : ${GREEN}${sdd}${NC}"
+echo -e "SLOWDNS_HOST       : ${GREEN}${host}${NC}"
+echo -e "SLOWDNS_UPSTREAM   : ${GREEN}${upstream}${NC}"
+echo -e "SLOWDNS_UDP_ADDR   : ${GREEN}${listen_ip}:53${NC}"
+echo -e "SLOWDNS_EXTRA_ARGS : ${GREEN}-record-type ${record_type}${NC}"
 echo -e "PubKey  : ${GREEN}${pubkey}${NC}"
 echo -e "${YELLOW}Pastikan DNS dan UDP 53 publik sudah diarahkan ke VPS oleh kamu.${NC}"
