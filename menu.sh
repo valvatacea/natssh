@@ -3308,6 +3308,34 @@ conf_slowdns_var_edit() {
     echo -e "${GREEN}${label} tersimpan: ${value}${NC}"
 }
 
+conf_slowdns_record_type_edit() {
+    local cur pilih val
+    muat_env
+    cur="${SLOWDNS_RECORD_TYPE:-auto}"
+    echo -e "Record Type saat ini: ${YELLOW}${cur}${NC}"
+    echo "  1) auto   2) TXT   3) NULL   4) ST   5) FT   6) RX   7) VX"
+    read -p "Pilih (1-7, Enter = biarkan, 0 = batal): " pilih
+    [ "$pilih" = "0" ] && return
+    [ -z "$pilih" ] && return
+    case "$pilih" in
+        1) val=auto ;;
+        2) val=1 ;;
+        3) val=2 ;;
+        4) val=3 ;;
+        5) val=4 ;;
+        6) val=5 ;;
+        7) val=6 ;;
+        *) echo -e "${RED}Pilihan tidak valid.${NC}"; return 1 ;;
+    esac
+    if grep -q "^SLOWDNS_RECORD_TYPE=" "${DIR}/config/.env" 2>/dev/null; then
+        sed -i "s|^SLOWDNS_RECORD_TYPE=.*|SLOWDNS_RECORD_TYPE=${val}|" "${DIR}/config/.env"
+    else
+        echo "SLOWDNS_RECORD_TYPE=${val}" >> "${DIR}/config/.env"
+    fi
+    muat_env
+    echo -e "${GREEN}Record Type tersimpan: ${val}${NC}"
+}
+
 conf_slowdns_control() {
     # Kontrol service SlowDNS: status, start, stop, restart
     while true; do
@@ -3389,7 +3417,7 @@ conf_slowdns_control() {
                 ;;
             4) continue ;;
             5) conf_slowdns_var_edit SLOWDNS_UPSTREAM "Upstream SSH" "127.0.0.1:22"; pause ;;
-            6) conf_slowdns_var_edit SLOWDNS_RECORD_TYPE "Record Type" "auto"; pause ;;
+            6) conf_slowdns_record_type_edit; pause ;;
             7) conf_slowdns_var_edit SLOWDNS_MTU "MTU" "1232"; pause ;;
             8)
                 def_ip="$(ip -o -4 addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}')"
