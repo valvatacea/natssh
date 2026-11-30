@@ -9,6 +9,36 @@ YELLOW='\u001b[0;33m'
 CYAN='\u001b[0;36m'
 NC='\u001b[0m'
 
+port_owner() {
+    # $1 = port -> "nama_proses(pid=...)" atau "?"
+    ss -ltnp 2>/dev/null | awk -v p=":$1" '$4 ~ p {
+        if (match($0, /users:\(\("[^"]+"/)) {
+            print substr($0, RSTART+9, RLENGTH-10)
+        } else { print "?" }
+        exit
+    }'
+}
+
+cek_reuse() {
+    # $1=label  $2=port  $3=flag_sebelumnya(0/1)  $4=expected_owner
+    local label="$1" port="$2" was_used="$3" expected="$4" owner
+    owner="$(port_owner "$port")"
+    if [ "$was_used" = "0" ]; then
+        echo -e "${GREEN}PORT ${label} ${port}: BARU${NC}"
+        return 0
+    fi
+    if [ -z "$owner" ]; then
+        echo -e "${RED}PORT ${label} ${port}: REUSE GAGAL — tidak ada listener${NC}"
+        return 1
+    fi
+    if [[ "$owner" == *"$expected"* ]]; then
+        echo -e "${GREEN}PORT ${label} ${port}: REUSE BERHASIL — ${owner}${NC}"
+        return 0
+    fi
+    echo -e "${YELLOW}PORT ${label} ${port}: REUSE GAGAL — dipakai ${owner}, bukan ${expected}${NC}"
+    return 1
+}
+
 # ── Helper: tulis/perbarui key=value ke config/.env tanpa duplikasi ──
 env_set() {
     local key="$1" val="$2" env_file="${DIR}/config/.env"
@@ -185,21 +215,23 @@ if ! command -v python3 &> /dev/null; then
 else
     echo -e "${GREEN}Python3 sudah terinstal.${NC}"
 fi
-read -p "Masukkan Port SSH WS (kosongkan untuk otomatis): " ws_port
-if [ -z "$ws_port" ]; then
-    ws_port=20865
-fi
-
 read -p "Maksimal perangkat per akun / batas autokill (default: 5): " max_login
 max_login=${max_login:-5}
 if ! [[ "$max_login" =~ ^[0-9]+$ ]] || [ "$max_login" -lt 1 ] || [ "$max_login" -gt 20 ]; then
     echo "Batas perangkat tidak valid!"; exit 1
 fi
+
+read -p "Masukkan Port SSH WS (kosongkan untuk otomatis): " ws_port
+if [ -z "$ws_port" ]; then
+    ws_port=20865
+fi
 if ! [[ "$ws_port" =~ ^[0-9]+$ ]] || [ "$ws_port" -lt 1 ] || [ "$ws_port" -gt 65535 ]; then
     echo "Port tidak valid!"; exit 1
 fi
+WS_PORT_WAS_USED=0
 if ss -tln | grep -q ":${ws_port} "; then
-    echo -e "${YELLOW}Port ${ws_port} sudah dipakai. Mencoba reuse (idempotent).${NC}"
+    WS_PORT_WAS_USED=1
+    echo -e "${YELLOW}Port ${ws_port} sudah dipakai; akan diverifikasi setelah service jalan.${NC}"
 fi
 
 # Port SSH Direct (raw TCP listener di ws.py, untuk SSH non-WebSocket)
@@ -211,8 +243,10 @@ fi
 if ! [[ "$direct_port" =~ ^[0-9]+$ ]] || [ "$direct_port" -lt 1 ] || [ "$direct_port" -gt 65535 ]; then
     echo "Port SSH Direct tidak valid!"; exit 1
 fi
+DIRECT_PORT_WAS_USED=0
 if ss -tln | grep -q ":${direct_port} "; then
-    echo -e "${YELLOW}Port ${direct_port} sudah dipakai. Mencoba reuse (idempotent).${NC}"
+    DIRECT_PORT_WAS_USED=1
+    echo -e "${YELLOW}Port ${direct_port} sudah dipakai; akan diverifikasi setelah service jalan.${NC}"
 fi
 
 echo -e "\n[*] Direktori instalasi: $DIR"
@@ -447,8 +481,10 @@ fi
 if ! [[ "$nginx_port" =~ ^[0-9]+$ ]] || [ "$nginx_port" -lt 1 ] || [ "$nginx_port" -gt 65535 ]; then
     echo "Port tidak valid!"; exit 1
 fi
+NGINX_PORT_WAS_USED=0
 if ss -tln | grep -q ":${nginx_port} "; then
-    echo -e "${YELLOW}Port ${nginx_port} sudah dipakai. Mencoba reuse (idempotent).${NC}"
+    NGINX_PORT_WAS_USED=1
+    echo -e "${YELLOW}Port ${nginx_port} sudah dipakai; akan diverifikasi dari menu.${NC}"
 fi
 
 rm -f /etc/nginx/sites-enabled/default
@@ -586,21 +622,10 @@ else
     echo -e "${GREEN}idn siap.${NC}"
 fi
 
-echo -e "\n[*] Menerbitkan sertifikat SSL via acme.sh (Cloudflare DNS challenge)..."
+echo -e "\n[*] Pembuatan sertifikat dilewati saat instalasi."
+echo -e "${YELLOW}Jalankan menu natssh → Terbitkan ulang sertifikat setelah instalasi.${NC}"
 mkdir -p /etc/nginx/ssl
-backup_dir="${DIR}/logs/ssl-backup/$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$backup_dir"
-cp -a /etc/nginx/ssl/natssh*.pem "$backup_dir/" 2>/dev/null || true
-export CF_Token="${CF_Token:-}" CF_Key="${CF_Key:-}" CF_Email="${CF_Email:-}"
-"$HOME/.acme.sh/acme.sh" --issue --force --server letsencrypt --dns dns_cf --keylength 2048 -d "*.${root_domain}" -d "${root_domain}" \
-    --cert-file /etc/nginx/ssl/natssh.pem \
-    --key-file /etc/nginx/ssl/natssh_key.pem \
-    --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
-    --reloadcmd "systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx || true" || {
-    echo -e "${RED}Gagal menerbitkan sertifikat SSL. Mengembalikan sertifikat lama...${NC}"
-    cp -a "$backup_dir"/natssh*.pem /etc/nginx/ssl/ 2>/dev/null || true
-    exit 1
-}
+
 
 cat > /etc/nginx/sites-available/natssh-ws <<EOF
 server {
@@ -647,12 +672,7 @@ sed -i 's/^[[:space:]]*worker_connections .*/    worker_connections 4096;/' /etc
 if ! grep -q 'worker_rlimit_nofile' /etc/nginx/nginx.conf; then
     sed -i '/^pid \/run\/nginx\.pid;$/a worker_rlimit_nofile 65535;' /etc/nginx/nginx.conf
 fi
-# Hentikan nginx lama/leftover agar tidak bentrok port
-systemctl stop nginx 2>/dev/null || true
-pkill -f nginx 2>/dev/null || true
-sleep 1
-nginx -t && (systemctl restart nginx 2>/dev/null || systemctl enable --now nginx)
-echo -e "${GREEN}Service nginx berhasil dibuat dan dijalankan di port ${nginx_port} SSL -> 127.0.0.1:${ws_port}!${NC}"
+echo -e "${YELLOW}nginx tidak dijalankan saat instalasi (sertifikat belum dibuat).${NC}"
 
 echo -e "\n[*] Menginstal modul Nginx Stream untuk SSH Direct (TCP proxy)..."
 apt-get install -y libnginx-mod-stream >/dev/null 2>&1
@@ -668,8 +688,10 @@ fi
 if ! [[ "$stream_port" =~ ^[0-9]+$ ]] || [ "$stream_port" -lt 1 ] || [ "$stream_port" -gt 65535 ]; then
     echo "Port tidak valid!"; exit 1
 fi
+STREAM_PORT_WAS_USED=0
 if ss -tln | grep -q ":${stream_port} "; then
-    echo -e "${YELLOW}Port ${stream_port} sudah dipakai. Mencoba reuse (idempotent).${NC}"
+    STREAM_PORT_WAS_USED=1
+    echo -e "${YELLOW}Port ${stream_port} sudah dipakai; akan diverifikasi dari menu.${NC}"
 fi
 
 mkdir -p /etc/nginx/stream.d
@@ -689,11 +711,7 @@ stream {
     include /etc/nginx/stream.d/*.conf;
 }
 EOF
-systemctl stop nginx 2>/dev/null || true
-pkill -f nginx 2>/dev/null || true
-sleep 1
-nginx -t && systemctl restart nginx
-echo -e "${GREEN}Service Nginx Stream dijalankan di port ${stream_port} -> 127.0.0.1:${direct_port}!${NC}"
+echo -e "${YELLOW}Nginx Stream tidak dijalankan saat instalasi (sertifikat belum dibuat).${NC}"
 
 echo -e "\n[*] Menyiapkan service NATSSH speed limit (tidak diaktifkan otomatis)..."
 cat > /etc/systemd/system/natssh-speed.service <<EOF
@@ -749,11 +767,9 @@ if ! crontab -l 2>/dev/null | grep -q "systemctl.*restart.*natssh-udpgw"; then
     (crontab -l 2>/dev/null; echo "0 4,15 * * * /usr/bin/systemctl restart 'natssh-udpgw@*' >/dev/null 2>&1") | crontab -
 fi
 
-if ! crontab -l 2>/dev/null | grep -q "systemctl.*restart.*nginx"; then
-    (crontab -l 2>/dev/null; echo "0 4,30 * * * /usr/bin/systemctl restart nginx >/dev/null 2>&1") | crontab -
-fi
+# nginx tidak dijadwalkan saat instalasi (sertifikat belum dibuat).
 
-echo -e "${GREEN}Cronjob auto-restart per-layanan berhasil ditambahkan (ws 04:00, udpgw 04:15, nginx 04:30).${NC}"
+echo -e "${GREEN}Cronjob auto-restart per-layanan berhasil ditambahkan (ws 04:00, udpgw 04:15). nginx tidak dijadwalkan.${NC}"
 
 # Pastikan daemon cron aktif (crontab saja tidak menjamin crond/cron berjalan)
 if systemctl list-unit-files 2>/dev/null | grep -q '^crond\.service'; then
@@ -849,6 +865,12 @@ if [[ "$install_slowdns" =~ ^[Yy]$ ]]; then
         echo -e "${RED}Gagal menyiapkan slowdns.sh.${NC}"
     fi
 fi
+
+echo -e "\n=== PORT REUSE CHECK ==="
+cek_reuse "WS" "$ws_port" "$WS_PORT_WAS_USED" "python3" || true
+cek_reuse "DIRECT" "$direct_port" "$DIRECT_PORT_WAS_USED" "python3" || true
+echo -e "${YELLOW}PORT NGINX ${nginx_port}: DITUNDA — nginx tidak dijalankan saat instalasi${NC}"
+echo -e "${YELLOW}PORT STREAM ${stream_port}: DITUNDA — nginx tidak dijalankan saat instalasi${NC}"
 
 echo -e "\n${CYAN}================================================${NC}"
 echo -e "${GREEN} INSTALASI SELESAI!                             ${NC}"

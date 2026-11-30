@@ -12,6 +12,29 @@ YELLOW='\033[0;33m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
+# Sertifikat dianggap siap hanya kalau fullchain dan key ada serta tidak kosong.
+sertifikat_siap() {
+    [ -s /etc/nginx/ssl/natssh_fullchain.pem ] && [ -s /etc/nginx/ssl/natssh_key.pem ]
+}
+
+nginx_start_aman() {
+    if sertifikat_siap; then
+        systemctl start nginx "$@" 2>/dev/null
+    else
+        echo -e "${YELLOW}Nginx belum dijalankan: sertifikat kosong/belum dibuat.${NC}"
+        return 1
+    fi
+}
+
+nginx_restart_aman() {
+    if sertifikat_siap; then
+        systemctl restart nginx "$@" 2>/dev/null
+    else
+        echo -e "${YELLOW}Nginx belum di-restart: sertifikat kosong/belum dibuat.${NC}"
+        return 1
+    fi
+}
+
 # Direktori natssh (portabel jika dipindah)
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -1116,7 +1139,7 @@ restore_config() {
                 sed -i "s/^    listen [0-9]* ssl;/    listen ${nginx_reverse} ssl;/" /etc/nginx/sites-enabled/natssh-ws
             fi
             if nginx -t >/dev/null 2>&1; then
-                systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx
+                systemctl stop nginx >/dev/null 2>&1 || true; nginx_start_aman
             else
                 echo -e "${RED}Konfigurasi nginx gagal diuji. Periksa /etc/nginx/sites-enabled/natssh-ws${NC}"
             fi
@@ -1266,7 +1289,7 @@ conf_port() {
         # Update nginx proxy_pass SEBELUM restart service agar jeda mismatch minimal
         if [ -f "$ngconf" ]; then
             sed -i "s|proxy_pass http://127.0.0.1:[0-9]*;|proxy_pass http://127.0.0.1:$new_port;|" "$ngconf"
-            if ! nginx -t >/dev/null 2>&1; then
+            if sertifikat_siap && ! nginx -t >/dev/null 2>&1; then
                 echo -e "${RED}Config nginx invalid! Kembalikan ke port lama.${NC}"
                 sed -i "s|proxy_pass http://127.0.0.1:[0-9]*;|proxy_pass http://127.0.0.1:$cur_port;|" "$ngconf"
                 # kembalikan .env
@@ -1284,7 +1307,7 @@ conf_port() {
             sed -i "s/^NATSSH_WS_PORT=.*/NATSSH_WS_PORT=$cur_port/" "${DIR}/config/.env"
             if [ -f "$ngconf" ]; then
                 sed -i "s|proxy_pass http://127.0.0.1:[0-9]*;|proxy_pass http://127.0.0.1:$cur_port;|" "$ngconf"
-                nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }
+                sertifikat_siap && nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; nginx_start_aman; }
             fi
             muat_env
             pause
@@ -1300,7 +1323,7 @@ conf_port() {
         if systemctl is-active --quiet natssh-ws; then
             echo -e "${GREEN}SUKSES! WebSocket kini di port $new_port.${NC}"
             if [ -f "$ngconf" ]; then
-                if { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }; then
+                if { systemctl stop nginx >/dev/null 2>&1 || true; nginx_start_aman; }; then
                     echo -e "${GREEN}Nginx di-reload (proxy $new_port).${NC}"
                 else
                     echo -e "${RED}Nginx gagal reload! Cek: journalctl -u nginx -n 20${NC}"
@@ -1312,7 +1335,7 @@ conf_port() {
             sed -i "s/^NATSSH_WS_PORT=.*/NATSSH_WS_PORT=$cur_port/" "${DIR}/config/.env"
             if [ -f "$ngconf" ]; then
                 sed -i "s|proxy_pass http://127.0.0.1:[0-9]*;|proxy_pass http://127.0.0.1:$cur_port;|" "$ngconf"
-                nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }
+                sertifikat_siap && nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; nginx_start_aman; }
             fi
             muat_env
             systemctl daemon-reload
@@ -1493,6 +1516,11 @@ conf_nginx_service() {
         garis
         status=$(systemctl is-active nginx 2>/dev/null)
         echo -e "Status saat ini: ${GREEN}${status}${NC}"
+        if sertifikat_siap; then
+            echo -e "Sertifikat: ${GREEN}ADA${NC}"
+        else
+            echo -e "Sertifikat: ${RED}BELUM ADA${NC}"
+        fi
         if [ -f "${DIR}/config/.env" ] && grep -q "^NGINX_REVERSE_PORT=" "${DIR}/config/.env"; then
             nginx_port=$(grep "^NGINX_REVERSE_PORT=" "${DIR}/config/.env" | cut -d= -f2)
         else
@@ -1512,7 +1540,7 @@ conf_nginx_service() {
         case $p in
             1)
                 echo -e "${YELLOW}Menjalankan nginx...${NC}"
-                systemctl start nginx
+                nginx_start_aman
                 sleep 2
                 systemctl is-active --quiet nginx && echo -e "${GREEN}SUKSES! nginx berjalan.${NC}" || echo -e "${RED}Gagal start!${NC}"
                 pause
@@ -1535,7 +1563,7 @@ conf_nginx_service() {
                 echo -e "${RED}PERINGATAN: Semua koneksi WebSocket via nginx akan terputus!${NC}"
                 read -p "Yakin restart? (y/N): " y
                 if [[ "$y" =~ ^[Yy]$ ]]; then
-                    systemctl restart nginx
+                    nginx_restart_aman
                     sleep 3
                     systemctl is-active --quiet nginx && echo -e "${GREEN}SUKSES! nginx berjalan kembali.${NC}" || echo -e "${RED}Gagal restart!${NC}"
                 else
@@ -1768,7 +1796,7 @@ conf_restart_schedule() {
     case $p in
         1) toggle_service_cron "natssh-ws" "/usr/bin/systemctl restart natssh-ws" "WebSocket" ;;
         2) toggle_service_cron "natssh-udpgw" "/usr/bin/systemctl restart 'natssh-udpgw@*'" "UDP Gateway" ;;
-        3) toggle_service_cron "nginx" "/usr/bin/systemctl restart nginx" "Nginx Reverse Proxy" ;;
+        3) toggle_service_cron "nginx" "/usr/bin/nginx_restart_aman" "Nginx Reverse Proxy" ;;
         4) toggle_script_cron "apply_speed" "/root/natssh/apply_speed.sh" "Apply Speed Limit" ;;
         5) toggle_script_cron "generate_cdn_geo" "/root/natssh/generate_cdn_geo.sh" "Generate CDN Geo" ;;
         6) toggle_reboot_cron ;;
@@ -2695,7 +2723,7 @@ EOF
         echo "NGINX_REVERSE_PORT=$new_port" > "${DIR}/config/.env"
     fi
     muat_env
-    if ! nginx -t >/dev/null 2>&1; then
+    if sertifikat_siap && ! nginx -t >/dev/null 2>&1; then
         echo -e "${RED}Config nginx invalid! Kembalikan ke port lama.${NC}"
         sed -i "s/listen [0-9]* ssl;/listen $cur ssl;/" "$conf_file"
         if [ -f "${DIR}/config/.env" ]; then
@@ -2704,11 +2732,11 @@ EOF
             fi
         fi
         muat_env
-        nginx -t >/dev/null 2>&1 && systemctl restart nginx
+        sertifikat_siap && nginx -t >/dev/null 2>&1 && nginx_restart_aman
         pause
         return
     fi
-    systemctl restart nginx
+    nginx_restart_aman
     sleep 1
     systemctl is-active --quiet nginx && \
         echo -e "${GREEN}SUKSES! Nginx kini listen di port $new_port.${NC}" || \
@@ -2772,7 +2800,7 @@ conf_port_direct() {
     # Update stream proxy_pass SEBELUM restart service
     if [ -f "$stconf" ]; then
         sed -i "s|proxy_pass 127.0.0.1:[0-9]*;|proxy_pass 127.0.0.1:$new_port;|" "$stconf"
-        if ! nginx -t >/dev/null 2>&1; then
+        if sertifikat_siap && ! nginx -t >/dev/null 2>&1; then
             echo -e "${RED}Config nginx invalid! Kembalikan ke port lama.${NC}"
             sed -i "s|proxy_pass 127.0.0.1:[0-9]*;|proxy_pass 127.0.0.1:$cur_port;|" "$stconf"
             sed -i "s/^NATSSH_SSH_DIRECT_PORT=.*/NATSSH_SSH_DIRECT_PORT=$cur_port/" "${DIR}/config/.env"
@@ -2788,7 +2816,7 @@ conf_port_direct() {
         sed -i "s/^NATSSH_SSH_DIRECT_PORT=.*/NATSSH_SSH_DIRECT_PORT=$cur_port/" "${DIR}/config/.env"
         if [ -f "$stconf" ]; then
             sed -i "s|proxy_pass 127.0.0.1:[0-9]*;|proxy_pass 127.0.0.1:$cur_port;|" "$stconf"
-            nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }
+            sertifikat_siap && nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; nginx_start_aman; }
         fi
         muat_env
         pause
@@ -2803,7 +2831,7 @@ conf_port_direct() {
     if systemctl is-active --quiet natssh-ws; then
         echo -e "${GREEN}SUKSES! SSH Direct kini di port $new_port.${NC}"
         if [ -f "$stconf" ]; then
-            if { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }; then
+            if { systemctl stop nginx >/dev/null 2>&1 || true; nginx_start_aman; }; then
                 echo -e "${GREEN}Nginx Stream di-reload (proxy $new_port).${NC}"
             else
                 echo -e "${RED}Nginx gagal reload! Cek: journalctl -u nginx -n 20${NC}"
@@ -2815,7 +2843,7 @@ conf_port_direct() {
         sed -i "s/^NATSSH_SSH_DIRECT_PORT=.*/NATSSH_SSH_DIRECT_PORT=$cur_port/" "${DIR}/config/.env"
         if [ -f "$stconf" ]; then
             sed -i "s|proxy_pass 127.0.0.1:[0-9]*;|proxy_pass 127.0.0.1:$cur_port;|" "$stconf"
-            nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx; }
+            sertifikat_siap && nginx -t >/dev/null 2>&1 && { systemctl stop nginx >/dev/null 2>&1 || true; nginx_start_aman; }
         fi
         muat_env
         systemctl daemon-reload 2>/dev/null
@@ -2960,7 +2988,7 @@ while i < n:
 open(path, 'w').write(''.join(out))
 PY
                 fi
-                if ! nginx -t >/dev/null 2>&1; then
+                if sertifikat_siap && ! nginx -t >/dev/null 2>&1; then
                     echo -e "${RED}Config nginx invalid setelah perubahan. Kembalikan backup.${NC}"
                     if [ "$_default_target" = "sites" ]; then
                         mv "$_bak" /etc/nginx/sites-enabled/default
@@ -2970,7 +2998,7 @@ PY
                     pause
                     return
                 fi
-                systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx
+                systemctl stop nginx >/dev/null 2>&1 || true; nginx_start_aman
                 sleep 1
                 if ss -tln | grep -q ":$new_port "; then
                     echo -e "${RED}Port $new_port masih dipakai proses lain. Batal.${NC}"
@@ -3006,7 +3034,7 @@ PY
         echo "NGINX_STREAM_PORT=$new_port" > "${DIR}/config/.env"
     fi
     muat_env
-    if ! nginx -t >/dev/null 2>&1; then
+    if sertifikat_siap && ! nginx -t >/dev/null 2>&1; then
         echo -e "${RED}Config nginx invalid! Kembalikan ke port lama.${NC}"
         sed -i "s/listen [0-9]*;/listen $cur;/" "$conf_file"
         if [ -f "${DIR}/config/.env" ]; then
@@ -3015,11 +3043,11 @@ PY
             fi
         fi
         muat_env
-        nginx -t >/dev/null 2>&1 && systemctl restart nginx
+        sertifikat_siap && nginx -t >/dev/null 2>&1 && nginx_restart_aman
         pause
         return
     fi
-    systemctl restart nginx
+    nginx_restart_aman
     sleep 1
     systemctl is-active --quiet nginx && \
         echo -e "${GREEN}SUKSES! Nginx Stream kini listen di port $new_port.${NC}" || \
@@ -3864,7 +3892,7 @@ terbitkan_ulang_sertifikat() {
     fi
 
     # Preflight: jangan biarkan nginx mati tanpa bisa start lagi
-    if ! nginx -t >/dev/null 2>&1; then
+    if sertifikat_siap && ! nginx -t >/dev/null 2>&1; then
         echo -e "${RED}Konfigurasi nginx tidak valid. Perbaiki dulu sebelum terbit ulang.${NC}"
         return 1
     fi
@@ -3905,20 +3933,20 @@ terbitkan_ulang_sertifikat() {
         --cert-file /etc/nginx/ssl/natssh.pem \
         --key-file /etc/nginx/ssl/natssh_key.pem \
         --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
-        --reloadcmd "systemctl stop nginx >/dev/null 2>&1 || true; systemctl start nginx || true" || rc=$?
+        --reloadcmd "systemctl stop nginx >/dev/null 2>&1 || true; nginx_start_aman || true" || rc=$?
 
     if [ "$rc" -ne 0 ]; then
         echo -e "${RED}Gagal menerbitkan sertifikat. Mengembalikan sertifikat lama...${NC}"
         cp -a "$backup_dir"/natssh*.pem /etc/nginx/ssl/ 2>/dev/null || true
-        systemctl start nginx >/dev/null 2>&1 || true
+        nginx_start_aman >/dev/null 2>&1 || true
         return 1
     fi
 
-    systemctl start nginx >/dev/null 2>&1 || true
+    nginx_start_aman >/dev/null 2>&1 || true
     if ! systemctl is-active --quiet nginx; then
         echo -e "${RED}Nginx gagal start setelah sertifikat diperbarui. Rollback...${NC}"
         cp -a "$backup_dir"/natssh*.pem /etc/nginx/ssl/ 2>/dev/null || true
-        systemctl start nginx >/dev/null 2>&1 || true
+        nginx_start_aman >/dev/null 2>&1 || true
         return 1
     fi
 
@@ -3926,7 +3954,7 @@ terbitkan_ulang_sertifikat() {
     if ! grep -qF "DNS:*.${root_domain}" <<<"$san" || ! grep -qF "DNS:${root_domain}" <<<"$san"; then
         echo -e "${RED}SAN sertifikat tidak sesuai. Rollback...${NC}"
         cp -a "$backup_dir"/natssh*.pem /etc/nginx/ssl/ 2>/dev/null || true
-        systemctl start nginx >/dev/null 2>&1 || true
+        nginx_start_aman >/dev/null 2>&1 || true
         return 1
     fi
 
