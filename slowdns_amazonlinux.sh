@@ -87,10 +87,10 @@ domain_input="$(echo "$domain_input" | xargs)"
 [[ "$sdd" =~ ^[a-zA-Z0-9.-]{3,100}$ ]] || { echo -e "${RED}Format Domain salah.${NC}"; exit 1; }
 
 if [ "${SLOWDNS_DISPATCH_ENABLED:-0}" = "1" ]; then
-    upstream="${SLOWDNS_UPSTREAM:-${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}}"
+    upstream="${SLOWDNS_UPSTREAM_ADDR:-${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}}"
     echo -e "${YELLOW}Dispatcher aktif — upstream dikunci ke ${upstream} (tidak ditanya/ diubah).${NC}"
 else
-    upstream="${SLOWDNS_UPSTREAM:-127.0.0.1:22}"
+    upstream="${SLOWDNS_UPSTREAM_ADDR:-127.0.0.1:22}"
     read -p "Upstream SSH [$upstream]: " upstream_input
     upstream_input="$(echo "$upstream_input" | xargs)"
     [ -n "$upstream_input" ] && upstream="$upstream_input"
@@ -128,7 +128,7 @@ if [ ! -s "$INSTALL_DIR/server.key" ]; then
     chmod 0644 "$INSTALL_DIR/server.pub" 2>/dev/null || true
 fi
 
-echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, NS ${sdd}) ..."
+echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, SLOWDNS_DOMAIN ${sdd}) ..."
 # Tulis konfigurasi ke slowdns.env (sumber tunggal untuk semua variabel SlowDNS)
 cat > "$INSTALL_DIR/slowdns.env" <<EOF
 SLOWDNS_HOST="${host}"
