@@ -3172,17 +3172,16 @@ conf_slowdns_domain_edit() {
     # SLOWDNS_DOMAIN = host A record DNS-only (grey) ke IP VPS, bukan self-glue. Binary pakai SLOWDNS_NS.
     local cur=${SLOWDNS_DOMAIN}
     echo -e "SlowDNS Domain saat ini: ${YELLOW}${cur:-BELUM DIATUR (baris tak tampil di kartu)}${NC}"
-    read -p "SlowDNS Domain baru (kosong = hapus, 0 = batal): " h
+    read -p "SlowDNS Domain baru (kosong = kosongkan nilai, 0 = batal): " h
     [ "$h" = "0" ] && { echo -e "${YELLOW}Dibatalkan.${NC}"; return; }
     if [ -z "$h" ]; then
-        if [ -f "${DIR}/config/.env" ]; then
-            if grep -q "^SLOWDNS_DOMAIN=" "${DIR}/config/.env"; then
-                sed -i "/^SLOWDNS_DOMAIN=/d" "${DIR}/config/.env"
-            fi
+        if grep -q "^SLOWDNS_DOMAIN=" "${DIR}/config/.env" 2>/dev/null; then
+            sed -i "s|^SLOWDNS_DOMAIN=.*|SLOWDNS_DOMAIN=|" "${DIR}/config/.env"
+        else
+            echo "SLOWDNS_DOMAIN=" >> "${DIR}/config/.env"
         fi
-        unset SLOWDNS_DOMAIN
         muat_env
-        echo -e "${GREEN}SlowDNS Domain dihapus — baris 'SlowDNS Domain' tak tampil di kartu.${NC}"
+        echo -e "${GREEN}SlowDNS Domain dikosongkan — baris 'SlowDNS Domain' tak tampil di kartu.${NC}"
         echo -e "${YELLOW}Update DNS record A ke domain baru jika diperlukan.${NC}"
     elif ! [[ "$h" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
         echo -e "${RED}Gagal: format domain salah!${NC}"
@@ -3206,22 +3205,28 @@ conf_slowdns_ns_edit() {
     # SlowDNS NS di kartu akun; SLOWDNS_NS di .env — wajib untuk service
     local cur=${SLOWDNS_NS}
     echo -e "SlowDNS NS saat ini: ${YELLOW}${cur:-BELUM DIATUR}${NC}"
-    read -p "SlowDNS NS baru (kosong = hapus/nonaktifkan service, 0 = batal): " h
+    read -p "SlowDNS NS baru (kosong = kosongkan nilai, 0 = batal): " h
     [ "$h" = "0" ] && { echo -e "${YELLOW}Dibatalkan.${NC}"; return; }
     if [ -z "$h" ]; then
-        if [ -f "${DIR}/config/.env" ]; then
-            if grep -q "^SLOWDNS_NS=" "${DIR}/config/.env"; then
-                sed -i "/^SLOWDNS_NS=/d" "${DIR}/config/.env"
-            fi
+        if grep -q "^SLOWDNS_NS=" "${DIR}/config/.env" 2>/dev/null; then
+            sed -i "s|^SLOWDNS_NS=.*|SLOWDNS_NS=|" "${DIR}/config/.env"
+        else
+            echo "SLOWDNS_NS=" >> "${DIR}/config/.env"
         fi
-        unset SLOWDNS_NS
         muat_env
-        systemctl stop slowdns >/dev/null 2>&1 || true
-        systemctl disable slowdns >/dev/null 2>&1 || true
-        rm -f /etc/systemd/system/slowdns.service
-        systemctl daemon-reload >/dev/null 2>&1 || true
-        echo -e "${YELLOW}SlowDNS NS dihapus. Service slowdns dinonaktifkan.${NC}"
-        echo -e "${RED}Peringatan: SlowDNS tidak akan berjalan tanpa NS.${NC}"
+        echo -e "${YELLOW}SlowDNS NS dikosongkan; kartu akun menyembunyikan label NS.${NC}"
+        local yakin
+        read -p "Hentikan dan nonaktifkan slowdns.service sekarang? (y/N): " yakin || true
+        if [[ "$yakin" =~ ^[Yy]$ ]]; then
+            systemctl stop slowdns >/dev/null 2>&1 || true
+            systemctl disable slowdns >/dev/null 2>&1 || true
+            rm -f /etc/systemd/system/slowdns.service
+            systemctl daemon-reload >/dev/null 2>&1 || true
+            echo -e "${YELLOW}Service slowdns dihentikan dan dinonaktifkan.${NC}"
+        else
+            echo -e "${YELLOW}Service belum diubah.${NC}"
+        fi
+        echo -e "${RED}Peringatan: isi NS lagi sebelum start.${NC}"
     elif ! [[ "$h" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
         echo -e "${RED}Gagal: format NS salah!${NC}"
     else
@@ -3235,13 +3240,9 @@ conf_slowdns_ns_edit() {
             echo "SLOWDNS_NS=$h" > "${DIR}/config/.env"
         fi
         muat_env
+        echo -e "${GREEN}SlowDNS NS tersimpan: $h${NC}"
         if [ -x "${DIR}/slowdns/slowdns" ] && [ -s "${DIR}/slowdns/server.key" ]; then
-            systemctl restart slowdns >/dev/null 2>&1 || true
-            if systemctl is-active --quiet slowdns; then
-                echo -e "${GREEN}SlowDNS NS tersimpan dan service aktif: $h${NC}"
-            else
-                echo -e "${RED}Service gagal start. Cek: journalctl -u slowdns -n 20${NC}"
-            fi
+            _konfirmasi_restart_slowdns
         else
             echo -e "${YELLOW}SlowDNS binary/key belum ada. NS disimpan; install SlowDNS dulu.${NC}"
         fi
@@ -3276,8 +3277,7 @@ conf_slowdns_keypair_regenerate() {
     echo -e "${GREEN}Keypair SlowDNS dibuat ulang.${NC}"
     echo -e "PubKey: ${YELLOW}${pubkey}${NC}"
     if [ -n "${SLOWDNS_NS:-}" ]; then
-        systemctl restart slowdns >/dev/null 2>&1 || true
-        echo -e "${GREEN}Service slowdns direstart.${NC}"
+        _konfirmasi_restart_slowdns
     else
         echo -e "${YELLOW}NS kosong, service tidak dijalankan.${NC}"
     fi
@@ -3289,7 +3289,7 @@ _konfirmasi_restart_slowdns() {
         echo -e "${YELLOW}Unit slowdns belum ada; restart dilewati.${NC}"
         return 0
     fi
-    read -p "Restart slowdns.service sekarang agar upstream baru dipakai? (y/N): " jawab || return 0
+    read -p "Restart slowdns.service sekarang agar perubahan berlaku? (y/N): " jawab || return 0
     if [[ "$jawab" =~ ^[Yy]$ ]]; then
         if systemctl restart slowdns >/dev/null 2>&1; then
             echo -e "${GREEN}slowdns.service direstart.${NC}"
@@ -3297,7 +3297,7 @@ _konfirmasi_restart_slowdns() {
             echo -e "${RED}Gagal restart slowdns.service. Cek: journalctl -u slowdns -n 20${NC}"
         fi
     else
-        echo -e "${YELLOW}Restart ditunda — upstream baru belum berlaku sampai service direstart.${NC}"
+        echo -e "${YELLOW}Restart ditunda — perubahan belum berlaku sampai service direstart.${NC}"
     fi
 }
 
@@ -3451,21 +3451,6 @@ conf_slowdns_control() {
         echo -e "SlowDNS NS       : ${YELLOW}${SLOWDNS_NS:-BELUM DIATUR}${NC}"
         echo -e "SlowDNS Domain   : ${YELLOW}${SLOWDNS_DOMAIN:-BELUM DIATUR}${NC}"
         echo -e "SlowDNS PubKey   : ${YELLOW}${SLOWDNS_PUBKEY:-BELUM DIATUR}${NC}"
-        if [ -f /etc/nginx/stream.d/sni.conf ]; then
-            routes=$(grep -E '127\.0\.0\.1:[0-9]+' /etc/nginx/stream.d/sni.conf | grep -v 'default' | grep -v 'listen' || true)
-            if [ -n "$routes" ]; then
-                echo -e "${CYAN}Xray routes (sni.conf):${NC}"
-                echo "$routes" | while IFS= read -r line; do
-                    port=$(echo "$line" | grep -oE '127\.0\.0\.1:[0-9]+' | cut -d: -f2)
-                    disp="${line%;}"
-                    if ss -tln 2>/dev/null | grep -q ":${port} "; then
-                        echo "  $disp  [AKTIF]"
-                    else
-                        echo "  $disp  [TIDAK AKTIF]"
-                    fi
-                done
-            fi
-        fi
         garis
         printf "  %-3s %-46s\n" "1." "Start SlowDNS"
         printf "  %-3s %-46s\n" "2." "Stop SlowDNS"
@@ -3475,10 +3460,9 @@ conf_slowdns_control() {
         printf "  %-3s %-46s\n" "6." "Edit Record Type"
         printf "  %-3s %-46s\n" "7." "Edit MTU"
         printf "  %-3s %-46s\n" "8." "Edit Listener IP"
-        printf "  %-3s %-46s\n" "9." "SlowDNS Nginx (SNI)"
-        printf "  %-3s %-46s\n" "10." "Dispatcher (SSH + Xray)"
+        printf "  %-3s %-46s\n" "9." "Dispatcher (SSH + Xray)"
         echo -e "${RED}0. Kembali${NC}"
-        read -p "Pilih (0-10): " p || exit 0
+        read -p "Pilih (0-9): " p || exit 0
         case $p in
             1)
                 if [ -z "${SLOWDNS_NS:-}" ]; then
@@ -3524,8 +3508,7 @@ conf_slowdns_control() {
                 conf_slowdns_var_edit SLOWDNS_LISTEN_IP "Listener IP" "$def_ip"
                 pause
                 ;;
-            9) conf_slowdns_nginx; pause ;;
-            10) conf_slowdns_dispatch_menu; pause ;;
+            9) conf_slowdns_dispatch_menu; pause ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}"; pause ;;
         esac
@@ -3869,97 +3852,6 @@ terbitkan_ulang_sertifikat() {
     echo -e "${GREEN}Sertifikat SSL berhasil diperbarui untuk ${root_domain}.${NC}"
     echo -e "${GREEN}Nginx telah di-stop/start otomatis oleh acme.sh.${NC}"
     return 0
-}
-
-conf_slowdns_nginx() {
-    # Kelola route SNI/port Xray di /etc/nginx/stream.d/sni.conf
-    local conf_dir="/etc/nginx/stream.d"
-    local conf_file="${conf_dir}/sni.conf"
-    local backup="${conf_file}.bak"
-    mkdir -p "$conf_dir"
-    while true; do
-        muat_env
-        clear
-        garis
-        echo -e "${YELLOW}   KONFIGURASI SlowDNS NGINX (SNI)${NC}"
-        garis
-        if [ -f "$conf_file" ]; then
-            echo -e "${CYAN}Config saat ini:${NC}"
-            cat "$conf_file"
-        else
-            echo -e "${YELLOW}sni.conf belum ada.${NC}"
-        fi
-        garis
-        echo "1. Ubah route VMess/VLESS/Trojan (domain + port)"
-        echo "2. Test config + restart nginx"
-        echo "3. Lihat config"
-        echo -e "${RED}0. Kembali${NC}"
-        read -p "Pilih (0-3): " p || exit 0
-        case $p in
-            1)
-                local vmess_domain vless_domain trojan_domain
-                local vmess_port vless_port trojan_port
-                read -p "VMess SNI domain (kosong = hapus): " vmess_domain
-                read -p "VMess port [10001]: " vmess_port
-                vmess_port=${vmess_port:-10001}
-                read -p "VLESS SNI domain (kosong = hapus): " vless_domain
-                read -p "VLESS port [10002]: " vless_port
-                vless_port=${vless_port:-10002}
-                read -p "Trojan SNI domain (kosong = hapus): " trojan_domain
-                read -p "Trojan port [10003]: " trojan_port
-                trojan_port=${trojan_port:-10003}
-
-                # validasi port
-                for pp in "$vmess_port" "$vless_port" "$trojan_port"; do
-                    if [ -n "$pp" ] && ! [[ "$pp" =~ ^[0-9]+$ ]]; then
-                        echo -e "${RED}Port harus angka.${NC}"; pause; continue 2
-                    fi
-                done
-
-                [ -f "$conf_file" ] && cp "$conf_file" "$backup"
-
-                {
-                    echo "map \$ssl_preread_server_name \$sni_backend {"
-                    [ -n "$vmess_domain" ] && echo "    ${vmess_domain}   127.0.0.1:${vmess_port};"
-                    [ -n "$vless_domain" ] && echo "    ${vless_domain}   127.0.0.1:${vless_port};"
-                    [ -n "$trojan_domain" ] && echo "    ${trojan_domain}  127.0.0.1:${trojan_port};"
-                    echo "    default            127.0.0.1:22;"
-                    echo "}"
-                    echo ""
-                    echo "server {"
-                    echo "    listen 127.0.0.1:9000;"
-                    echo "    proxy_pass \$sni_backend;"
-                    echo "    ssl_preread on;"
-                    echo "}"
-                } > "$conf_file"
-
-                if nginx -t >/dev/null 2>&1; then
-                    systemctl restart nginx >/dev/null 2>&1
-                    echo -e "${GREEN}Config SlowDNS Nginx valid dan nginx direstart.${NC}"
-                else
-                    echo -e "${RED}Config invalid. Rollback.${NC}"
-                    [ -f "$backup" ] && cp "$backup" "$conf_file"
-                    nginx -t >/dev/null 2>&1 && systemctl restart nginx >/dev/null 2>&1
-                fi
-                pause
-                ;;
-            2)
-                if nginx -t; then
-                    systemctl restart nginx
-                    echo -e "${GREEN}Nginx direstart.${NC}"
-                else
-                    echo -e "${RED}Config nginx invalid.${NC}"
-                fi
-                pause
-                ;;
-            3)
-                [ -f "$conf_file" ] && cat "$conf_file" || echo "Belum ada config"
-                pause
-                ;;
-            0) return ;;
-            *) echo -e "${RED}Pilihan tidak valid!${NC}"; pause ;;
-        esac
-    done
 }
 
 conf_domain() {

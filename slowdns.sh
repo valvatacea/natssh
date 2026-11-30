@@ -158,46 +158,6 @@ if ! grep -q '^SLOWDNS_EXTRA_ARGS=' "$INSTALL_DIR/slowdns.env" 2>/dev/null; then
     echo "SLOWDNS_EXTRA_ARGS=\"-record-type ${record_type}\"" >> "$INSTALL_DIR/slowdns.env"
 fi
 
-# Router SNI Xray — dilepas dari nama DNSTT, tapi tidak menyentuh SSH Direct inline di stream.conf.
-mkdir -p /etc/nginx/stream.d
-read -p "VMess SNI domain (kosong skip): " vmess_domain
-read -p "VMess port [10001]: " vmess_port
-vmess_port=${vmess_port:-10001}
-read -p "VLESS SNI domain (kosong skip): " vless_domain
-read -p "VLESS port [10002]: " vless_port
-vless_port=${vless_port:-10002}
-read -p "Trojan SNI domain (kosong skip): " trojan_domain
-read -p "Trojan port [10003]: " trojan_port
-trojan_port=${trojan_port:-10003}
-
-{
-    echo "map \$ssl_preread_server_name \$sni_backend {"
-    [ -n "$vmess_domain" ] && echo "    ${vmess_domain}   127.0.0.1:${vmess_port};"
-    [ -n "$vless_domain" ] && echo "    ${vless_domain}   127.0.0.1:${vless_port};"
-    [ -n "$trojan_domain" ] && echo "    ${trojan_domain}  127.0.0.1:${trojan_port};"
-    echo "    default            127.0.0.1:22;"
-    echo "}"
-    echo ""
-    echo "server {"
-    echo "    listen 127.0.0.1:9000;"
-    echo "    proxy_pass \$sni_backend;"
-    echo "    ssl_preread on;"
-    echo "}"
-} > /etc/nginx/stream.d/sni.conf
-
-if nginx -t >/dev/null 2>&1; then
-    read -p "Restart nginx sekarang? (y/N): " restart_nginx
-    if [[ "$restart_nginx" =~ ^[Yy]$ ]]; then
-        systemctl restart nginx >/dev/null 2>&1 || true
-        echo -e "${GREEN}Nginx direstart.${NC}"
-    else
-        echo -e "${YELLOW}Nginx belum direstart. Lakukan manual setelah siap.${NC}"
-    fi
-else
-    rm -f /etc/nginx/stream.d/sni.conf
-    echo -e "${RED}Config nginx invalid; sni.conf dihapus.${NC}"
-fi
-
 if [ "$ENV_BACKUP" -eq 1 ]; then
     rm -f "${ENV_FILE}.slowdns.bak"
 fi
