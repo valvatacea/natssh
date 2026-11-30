@@ -107,7 +107,8 @@ echo -e "${GREEN}Aturan jaringan dibersihkan.${NC}"
 echo -e "\n[*] Membersihkan konfigurasi nginx..."
 rm -f /etc/nginx/sites-enabled/natssh* /etc/nginx/sites-available/natssh*
 rm -f /etc/nginx/conf.d/cdn-label.conf
-rm -f /etc/nginx/stream.d/dnstt.conf /etc/nginx/stream.d/sni.conf
+rm -f /etc/nginx/stream.d/*natssh* /etc/nginx/stream.d/*dnstt* \
+      /etc/nginx/stream.d/*sni* /etc/nginx/stream.d/*ssh_direct*
 rm -f /etc/nginx/stream.conf
 rm -f /etc/nginx/ssl/*natssh* /etc/nginx/ssl/*NATSSH*
 rmdir /etc/nginx/ssl >/dev/null 2>&1 || true
