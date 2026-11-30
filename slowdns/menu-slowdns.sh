@@ -226,42 +226,6 @@ lihat_log() {
     done
 }
 
-uninstall_reinstall() {
-    while true; do
-        clear
-        garis
-        echo -e "${YELLOW}   UNINSTALL / REINSTALL${NC}"
-        garis
-        echo "  1. Uninstall SlowDNS (install.sh uninstall)"
-        echo "  2. Reinstall SlowDNS (install.sh install)"
-        echo "  0. Kembali"
-        read -p "Pilih (0-2): " p || return
-        case $p in
-            1)
-                echo -e "${RED}Perhatian: ini akan menghapus service slowdns.${NC}"
-                read -p "Lanjutkan uninstall? (y/N): " konf
-                konf="$(echo "${konf}" | xargs)"
-                if [[ "${konf}" =~ ^[Yy]$ ]]; then
-                    cd "${BASE_DIR}" || exit 1
-                    sudo bash install.sh uninstall
-                    pause
-                fi
-                ;;
-            2)
-                echo -e "${RED}Perhatian: ini akan memasang ulang SlowDNS.${NC}"
-                read -p "Lanjutkan reinstall? (y/N): " konf
-                konf="$(echo "${konf}" | xargs)"
-                if [[ "${konf}" =~ ^[Yy]$ ]]; then
-                    cd "${BASE_DIR}" || exit 1
-                    sudo bash install.sh install
-                    pause
-                fi
-                ;;
-            0) return ;;
-            *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
-        esac
-    done
-}
 
 while true; do
     clear
@@ -285,9 +249,8 @@ while true; do
     echo "  4. Edit Konfigurasi (slowdns.env)"
     echo "  5. Lihat Public Key"
     echo "  6. Lihat Log"
-    echo "  7. Uninstall / Reinstall"
     echo "  0. Kembali"
-    read -p "Pilih (0-7): " p || exit 0
+    read -p "Pilih (0-6): " p || exit 0
     case $p in
         1) status_layanan ;;
         2) kontrol_slowdns ;;
@@ -295,7 +258,6 @@ while true; do
         4) edit_konfigurasi ;;
         5) lihat_public_key ;;
         6) lihat_log ;;
-        7) uninstall_reinstall ;;
         0) exit 0 ;;
         *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
     esac
