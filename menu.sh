@@ -2753,9 +2753,15 @@ port_direct() {
 
 port_nginx_stream() {
     # Port Nginx Stream (TCP listener untuk SSH direct) — baca dari config/.env
+    local sp=""
     if [ -f "${DIR}/config/.env" ]; then
-        grep "^NGINX_STREAM_PORT=" "${DIR}/config/.env" 2>/dev/null | cut -d= -f2
+        sp=$(grep "^NGINX_STREAM_PORT=" "${DIR}/config/.env" 2>/dev/null | cut -d= -f2)
     fi
+    # Fallback: baca dari config file nginx stream kalau .env belum tersimpan
+    if [ -z "$sp" ] && [ -f /etc/nginx/stream.d/ssh_direct.conf ]; then
+        sp=$(grep 'listen ' /etc/nginx/stream.d/ssh_direct.conf 2>/dev/null | head -1 | grep -oE '[0-9]+')
+    fi
+    echo "$sp"
 }
 
 conf_port_direct() {
