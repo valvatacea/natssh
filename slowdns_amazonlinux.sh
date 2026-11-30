@@ -67,9 +67,10 @@ _rollback() {
 trap _rollback EXIT
 
 # Semua variabel dipertahankan; tidak ada yang dihapus.
-domain="${SLOWDNS_HOST:-${DOMAIN:-}}"
+# Domain diambil dari argumen caller ($1), fallback ke env SLOWDNS_HOST/DOMAIN.
+domain="${1:-${SLOWDNS_HOST:-${DOMAIN:-}}}"
 domain="$(echo "$domain" | xargs)"
-[ -n "$domain" ] || { echo -e "${RED}SLOWDNS_HOST / DOMAIN wajib diisi.${NC}"; exit 1; }
+[ -n "$domain" ] || { echo -e "${RED}Domain wajib diisi (argumen atau SLOWDNS_HOST/DOMAIN).${NC}"; exit 1; }
 
 ns="${SLOWDNS_NS:-}"
 read -p "SlowDNS NS (kosong = pakai nilai di .env): " ns_input
@@ -113,7 +114,17 @@ if [ -f "${DIR}/dnstt/server.key" ] && [ ! -f "$INSTALL_DIR/server.key" ]; then
 fi
 
 echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, NS ${ns}) ..."
-printf '%s\n%s\n%s\n%s\n' "$listen_ip" "53" "$ns" "$upstream" | bash "$INSTALL_DIR/install.sh"
+# Tulis konfigurasi ke slowdns.env agar install.sh install non-interaktif (read_config, bukan new_config)
+cat > "$INSTALL_DIR/slowdns.env" <<EOF
+SLOWDNS_BINARY="slowdns"
+SLOWDNS_UDP_ADDR="${listen_ip}:53"
+SLOWDNS_DOMAIN="${domain}"
+SLOWDNS_UPSTREAM_ADDR="${upstream}"
+SLOWDNS_PRIVKEY_FILE="$INSTALL_DIR/server.key"
+SLOWDNS_EXTRA_ARGS="-record-type ${record_type}"
+EOF
+chmod 0600 "$INSTALL_DIR/slowdns.env"
+bash "$INSTALL_DIR/install.sh" install
 
 [ -s "$INSTALL_DIR/server.pub" ] || { echo -e "${RED}server.pub tidak dibuat.${NC}"; exit 1; }
 pubkey="$(tr -d '[:space:]' < "$INSTALL_DIR/server.pub")"

@@ -408,6 +408,8 @@ systemctl daemon-reload
 systemctl enable natssh-ws.service
 systemctl start natssh-ws.service
 echo -e "${GREEN}Service natssh-ws berhasil dibuat dan dijalankan!${NC}"
+cek_reuse "WS" "$ws_port" "$WS_PORT_WAS_USED" "python3" || true
+cek_reuse "DIRECT" "$direct_port" "$DIRECT_PORT_WAS_USED" "python3" || true
 ## Fase 5: Service Systemd & .env Configuration (selesai)
 
 ## Fase 6: badvpn-udpgw & Nginx Install (selesai)
@@ -673,9 +675,23 @@ else
     echo -e "${GREEN}idn/idn2 siap.${NC}"
 fi
 
-echo -e "\n[*] Pembuatan sertifikat dilewati saat instalasi."
-echo -e "${YELLOW}Jalankan menu natssh → Terbitkan ulang sertifikat setelah instalasi.${NC}"
-mkdir -p /etc/nginx/ssl
+echo -e "\n[*] Membuat sertifikat SSL untuk ${root_domain} via acme.sh (DNS Challenge Cloudflare)..."
+export CF_Token="${CF_Token:-}"
+export CF_Key="${CF_Key:-}"
+export CF_Email="${CF_Email:-}"
+if "$HOME/.acme.sh/acme.sh" --issue --dns dns_cf -d "${root_domain}" -k ec-256 --server letsencrypt --home "$HOME/.acme.sh" --force; then
+    mkdir -p /etc/nginx/ssl
+    "$HOME/.acme.sh/acme.sh" --install-cert -d "${root_domain}" --home "$HOME/.acme.sh" \
+        --ecc-key-file /etc/nginx/ssl/natssh_key.pem \
+        --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
+        --reloadcmd "systemctl reload nginx 2>/dev/null || true"
+    echo -e "${GREEN}Sertifikat berhasil dibuat di /etc/nginx/ssl/${NC}"
+    CERT_OK=1
+else
+    echo -e "${RED}Gagal membuat sertifikat SSL.${NC}"
+    echo -e "${YELLOW}Nginx tidak dijalankan. Jalankan menu natssh → Terbitkan ulang sertifikat setelah DNS siap.${NC}"
+    CERT_OK=0
+fi
 
 
 cat > /etc/nginx/sites-available/natssh-ws <<EOF
@@ -723,7 +739,16 @@ sed -i 's/^[[:space:]]*worker_connections .*/    worker_connections 4096;/' /etc
 if ! grep -q 'worker_rlimit_nofile' /etc/nginx/nginx.conf; then
     sed -i '/^pid \/run\/nginx\.pid;$/a worker_rlimit_nofile 65535;' /etc/nginx/nginx.conf
 fi
-echo -e "${YELLOW}nginx tidak dijalankan saat instalasi (sertifikat belum dibuat).${NC}"
+if [ "${CERT_OK:-0}" = "1" ]; then
+    echo -e "${GREEN}Sertifikat siap, menyalakan nginx...${NC}"
+    systemctl enable nginx >/dev/null 2>&1 || true
+    systemctl start nginx >/dev/null 2>&1 || true
+    echo -e "${GREEN}Nginx dijalankan.${NC}"
+    cek_reuse "NGINX" "$nginx_port" "$NGINX_PORT_WAS_USED" "nginx" || true
+else
+    echo -e "${YELLOW}Nginx tidak dijalankan (sertifikat gagal). Aktifkan setelah sertifikat dibuat.${NC}"
+    echo -e "${YELLOW}PORT NGINX ${nginx_port}: DITUNDA — nginx tidak dijalankan${NC}"
+fi
 
 echo -e "\n[*] Menginstal modul Nginx Stream untuk SSH Direct (TCP proxy)..."
 dnf install -y nginx-mod-stream >/dev/null 2>&1
@@ -762,7 +787,12 @@ stream {
     include /etc/nginx/stream.d/*.conf;
 }
 EOF
-echo -e "${YELLOW}Nginx Stream tidak dijalankan saat instalasi (sertifikat belum dibuat).${NC}"
+if [ "${CERT_OK:-0}" = "1" ]; then
+    echo -e "${GREEN}Nginx Stream siap (config ditulis, akan aktif setelah nginx dimuat ulang).${NC}"
+else
+    echo -e "${YELLOW}Nginx Stream tidak dijalankan (sertifikat gagal).${NC}"
+    echo -e "${YELLOW}PORT STREAM ${stream_port}: DITUNDA — nginx tidak dijalankan${NC}"
+fi
 
 echo -e "\n[*] Menyiapkan service NATSSH speed limit (tidak diaktifkan otomatis)..."
 cat > /etc/systemd/system/natssh-speed.service <<EOF
@@ -891,30 +921,23 @@ exec $DIR/menu.sh \$@
 EOF
 chmod +x /usr/local/bin/natssh
 echo -e "${GREEN}Perintah 'natssh' telah dibuat. Ketik 'natssh' untuk membuka menu.${NC}"
-
-# Tandai natssh sukses agar hook DNSTT tidak memicu rollback .env
-INSTALL_SUKSES=1
-rm -f "$DIR/config/.env.bak"
-
 echo -e "\n[*] SlowDNS server (opsional)..."
-if [ ! -f "$DIR/slowdns.sh" ]; then
-    wget -qO "$DIR/slowdns.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns.sh
-    [ -s "$DIR/slowdns.sh" ] && chmod +x "$DIR/slowdns.sh"
+if [ ! -f "$DIR/slowdns_amazonlinux.sh" ]; then
+    wget -qO "$DIR/slowdns_amazonlinux.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns_amazonlinux.sh
+    [ -s "$DIR/slowdns_amazonlinux.sh" ] && chmod +x "$DIR/slowdns_amazonlinux.sh"
 fi
 read -p "Install SlowDNS server juga? (y/N): " install_slowdns
 if [[ "$install_slowdns" =~ ^[Yy]$ ]]; then
-    if [ -x "$DIR/slowdns.sh" ]; then
-        bash "$DIR/slowdns.sh" "$ssl_domain"
+    if [ -x "$DIR/slowdns_amazonlinux.sh" ]; then
+        bash "$DIR/slowdns_amazonlinux.sh" "$ssl_domain"
     else
-        echo -e "${RED}Gagal menyiapkan slowdns.sh.${NC}"
+        echo -e "${RED}Gagal menyiapkan slowdns_amazonlinux.sh.${NC}"
     fi
 fi
 
-echo -e "\n=== PORT REUSE CHECK ==="
-cek_reuse "WS" "$ws_port" "$WS_PORT_WAS_USED" "python3" || true
-cek_reuse "DIRECT" "$direct_port" "$DIRECT_PORT_WAS_USED" "python3" || true
-echo -e "${YELLOW}PORT NGINX ${nginx_port}: DITUNDA — nginx tidak dijalankan saat instalasi${NC}"
-echo -e "${YELLOW}PORT STREAM ${stream_port}: DITUNDA — nginx tidak dijalankan saat instalasi${NC}"
+# Tandai natssh sukses agar hook DNSTT tidak memicu rollback .env (hanya setelah slowdns selesai)
+INSTALL_SUKSES=1
+rm -f "$DIR/config/.env.bak"
 
 echo -e "\n${CYAN}================================================${NC}"
 echo -e "${GREEN} INSTALASI SELESAI!                             ${NC}"
