@@ -3167,7 +3167,7 @@ conf_domain_cf_edit() {
 
 
 conf_slowdns_domain_edit() {
-    # SLOWDNS_DOMAIN = label domain di kartu akun, bukan A/glue. Binary pakai SLOWDNS_NS.
+    # SLOWDNS_DOMAIN = host A record DNS-only (grey) ke IP VPS, bukan self-glue. Binary pakai SLOWDNS_NS.
     local cur=${SLOWDNS_DOMAIN}
     echo -e "SlowDNS Domain saat ini: ${YELLOW}${cur:-BELUM DIATUR (baris tak tampil di kartu)}${NC}"
     read -p "SlowDNS Domain baru (kosong = hapus, 0 = batal): " h
@@ -3344,15 +3344,13 @@ conf_slowdns_control() {
         printf "  %-3s %-46s\n" "2." "Stop SlowDNS"
         printf "  %-3s %-46s\n" "3." "Restart SlowDNS"
         printf "  %-3s %-46s\n" "4." "Refresh Status"
-        printf "  %-3s %-46s\n" "5." "Edit NS"
-        printf "  %-3s %-46s\n" "6." "Edit Domain (label kartu)"
-        printf "  %-3s %-46s\n" "7." "Edit Upstream SSH"
-        printf "  %-3s %-46s\n" "8." "Edit Record Type"
-        printf "  %-3s %-46s\n" "9." "Edit MTU"
-        printf "  %-3s %-46s\n" "10." "Edit Listener IP"
-        printf "  %-3s %-46s\n" "11." "SlowDNS Nginx (SNI)"
+        printf "  %-3s %-46s\n" "5." "Edit Upstream SSH"
+        printf "  %-3s %-46s\n" "6." "Edit Record Type"
+        printf "  %-3s %-46s\n" "7." "Edit MTU"
+        printf "  %-3s %-46s\n" "8." "Edit Listener IP"
+        printf "  %-3s %-46s\n" "9." "SlowDNS Nginx (SNI)"
         echo -e "${RED}0. Kembali${NC}"
-        read -p "Pilih (0-11): " p || exit 0
+        read -p "Pilih (0-9): " p || exit 0
         case $p in
             1)
                 if [ -z "${SLOWDNS_NS:-}" ]; then
@@ -3390,17 +3388,15 @@ conf_slowdns_control() {
                 pause
                 ;;
             4) continue ;;
-            5) conf_slowdns_ns_edit; pause ;;
-            6) conf_slowdns_domain_edit; pause ;;
-            7) conf_slowdns_var_edit SLOWDNS_UPSTREAM "Upstream SSH" "127.0.0.1:22"; pause ;;
-            8) conf_slowdns_var_edit SLOWDNS_RECORD_TYPE "Record Type" "auto"; pause ;;
-            9) conf_slowdns_var_edit SLOWDNS_MTU "MTU" "1232"; pause ;;
-            10)
+            5) conf_slowdns_var_edit SLOWDNS_UPSTREAM "Upstream SSH" "127.0.0.1:22"; pause ;;
+            6) conf_slowdns_var_edit SLOWDNS_RECORD_TYPE "Record Type" "auto"; pause ;;
+            7) conf_slowdns_var_edit SLOWDNS_MTU "MTU" "1232"; pause ;;
+            8)
                 def_ip="$(ip -o -4 addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}')"
                 conf_slowdns_var_edit SLOWDNS_LISTEN_IP "Listener IP" "$def_ip"
                 pause
                 ;;
-            11) conf_slowdns_nginx; pause ;;
+            9) conf_slowdns_nginx; pause ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}"; pause ;;
         esac
