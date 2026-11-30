@@ -21,9 +21,14 @@ LOG_DISPATCH="${BASE_DIR}/logs/slowdns_dispatch.jsonl"
 
 muat_env() {
     if [ -f "${ENV_FILE}" ]; then
-        set -a
-        . "${ENV_FILE}"
-        set +a
+        while IFS='=' read -r key value || [ -n "${key}" ]; do
+            key="$(echo "${key}" | xargs)"
+            [ -z "${key}" ] && continue
+            [[ "${key}" == \#* ]] && continue
+            value="${value#\"}"
+            value="${value%\"}"
+            export "${key}=${value}"
+        done < "${ENV_FILE}"
     fi
 }
 
@@ -33,6 +38,7 @@ garis() { echo -e "${GREEN}======================================${NC}"; }
 pause()  { echo ""; read -r -p "Tekan Enter untuk kembali..." _ || true; }
 
 status_layanan() {
+    muat_env
     clear
     garis
     echo -e "${YELLOW}   STATUS LAYANAN SLOWDNS${NC}"
@@ -118,6 +124,7 @@ kontrol_dispatch() {
 }
 
 edit_konfigurasi() {
+    muat_env
     while true; do
         clear
         garis
@@ -228,6 +235,7 @@ lihat_log() {
 
 
 while true; do
+    muat_env
     clear
     garis
     echo -e "${YELLOW}   MENU KONTROL SLOWDNS${NC}"
