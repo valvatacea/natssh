@@ -19,7 +19,16 @@ pending_sess.json
 config/cdn_geo.conf
 
 # runtime slowdns (isi key & env, jangan commit)
-slowdns/
+slowdns/slowdns.env
+slowdns/server.key
+slowdns/server.pub
+slowdns/*.env
+slowdns/logs/
+
+# wrapper script & dispatcher (ditetrack)
+!slowdns/install-slowdns.sh
+!slowdns/dispatcher.py
+!slowdns/menu-slowdns.sh
 
 # runtime log (jangan commit)
 logs/
