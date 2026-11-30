@@ -45,8 +45,14 @@ for cmd in ss ip install tar; do
 done
 
 muat_env
+# Muat konfigurasi SlowDNS dari slowdns.env (jika ada)
+if [ -f "${DIR}/slowdns/slowdns.env" ]; then
+    set -a
+    . "${DIR}/slowdns/slowdns.env"
+    set +a
+fi
 
-if [ -f "$UNIT" ] || [ -n "${SLOWDNS_NS:-}" ] || [ -n "${SLOWDNS_PUBKEY:-}" ]; then
+if [ -f "$UNIT" ] || [ -n "${SLOWDNS_DOMAIN:-}" ] || [ -n "${SLOWDNS_PUBKEY:-}" ]; then
     echo -e "${YELLOW}Peringatan: SlowDNS sudah terkonfigurasi.${NC}"
     read -p "Lanjutkan reinstall? Config dan keypair akan dipakai ulang. (y/N): " konfirmasi
     [[ "$konfirmasi" =~ ^[Yy]$ ]] || { echo -e "${RED}Dibatalkan.${NC}"; exit 0; }
@@ -73,7 +79,7 @@ domain_input="$(echo "$domain_input" | xargs)"
 [ -n "$domain_input" ] || { echo -e "${RED}SlowDNS Domain wajib diisi.${NC}"; exit 1; }
 domain="$domain_input"
 
-ns="${SLOWDNS_NS:-}"
+ns="${SLOWDNS_DOMAIN:-}"
 
 while [ -z "$ns" ]; do
     read -p "SlowDNS NS (wajib; kosong = pakai .env jika ada, 0 = lewati SlowDNS): " ns_input
@@ -89,7 +95,7 @@ while [ -z "$ns" ]; do
     [ -n "$ns_input" ] && ns="$ns_input"
 
     if [ -z "$ns" ]; then
-        echo -e "${YELLOW}NS masih kosong dan .env belum punya SLOWDNS_NS. Silakan isi ulang.${NC}"
+        echo -e "${YELLOW}NS masih kosong dan slowdns.env belum punya SLOWDNS_DOMAIN. Silakan isi ulang.${NC}"
         continue
     fi
     if [[ ! "$ns" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
