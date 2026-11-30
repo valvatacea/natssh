@@ -68,7 +68,7 @@ trap _rollback EXIT
 
 # Semua variabel dipertahankan; tidak ada yang dihapus.
 # Domain diambil dari argumen caller ($1), fallback ke env SLOWDNS_HOST/DOMAIN.
-domain="${1:-${SLOWDNS_HOST:-${DOMAIN:-}}}"
+domain="${1:-}"
 domain="$(echo "$domain" | xargs)"
 [ -n "$domain" ] || { echo -e "${RED}Domain wajib diisi (argumen atau SLOWDNS_HOST/DOMAIN).${NC}"; exit 1; }
 
@@ -137,7 +137,7 @@ bash "$INSTALL_DIR/install.sh" install
 [ -s "$INSTALL_DIR/server.pub" ] || { echo -e "${RED}server.pub tidak dibuat.${NC}"; exit 1; }
 pubkey="$(tr -d '[:space:]' < "$INSTALL_DIR/server.pub")"
 
-env_set "SLOWDNS_HOST" "$domain"
+
 env_set "SLOWDNS_NS" "$ns"
 env_set "SLOWDNS_UPSTREAM" "$upstream"
 env_set "SLOWDNS_RECORD_TYPE" "$record_type"
