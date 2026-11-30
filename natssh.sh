@@ -23,19 +23,34 @@ env_set() {
 # ── Helper: email akun ACME (validasi + prompt bila hilang/tidak valid) ──
 email_acme_valid() {
     local e="${1,,}"
-    [[ "$e" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || return 1
+    # buang spasi di ujung/awal (bikin email valid nggak ditolak gara-gara spasi)
+    e="${e#"${e%%[![:space:]]*}"}"
+    e="${e%"${e##*[![:space:]]}"}"
+    [[ "$e" =~ ^[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}$ ]] || return 1
     case "$e" in
         *@example.com|*@example.org|*@example.net|*.test|*.invalid|*.localhost) return 1 ;;
     esac
     return 0
 }
 
-pastikan_email_acme() {
-    local conf="$HOME/.acme.sh/account.conf" cur email env_file="${DIR}/config/.env"
+# Akun lama di acme.sh boleh pakai email placeholder — yang penting ada email.
+acme_akun_ada() {
+    local conf="$HOME/.acme.sh/account.conf" cur
     cur=$(grep -E '^ACCOUNT_EMAIL=' "$conf" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'")
-    if email_acme_valid "$cur"; then
+    [[ -n "$cur" && "$cur" == *@* ]]
+}
+
+pastikan_email_acme() {
+    local conf="$HOME/.acme.sh/account.conf" email env_file="${DIR}/config/.env"
+    local timeout_s="${ACME_REGISTER_TIMEOUT:-30}" rc=0
+
+    # Kalau acme.sh sudah punya akun dan user nggak set ACME_Email eksplisit,
+    # jangan daftarkan ulang (ini yang bikin install hang di sini).
+    if [ -z "${ACME_Email:-}" ] && acme_akun_ada; then
+        echo -e "${GREEN}Akun ACME sudah terdaftar, registrasi dilewati.${NC}"
         return 0
     fi
+
     email="${ACME_Email:-${CF_Email:-}}"
     if [ -z "$email" ] && [ -f "$env_file" ]; then
         email=$(grep -E '^ACME_Email=' "$env_file" 2>/dev/null | tail -1 | cut -d= -f2-)
@@ -44,15 +59,28 @@ pastikan_email_acme() {
         fi
     fi
     if ! email_acme_valid "$email"; then
-        read -p "Email valid untuk akun ACME (notifikasi sertifikat): " email
+        read -p "Email untuk akun ACME (notifikasi sertifikat, kosongkan untuk lewati): " email
+        if [ -z "$email" ]; then
+            echo -e "${YELLOW}Email ACME kosong — registrasi dilewati.${NC}"
+            return 0
+        fi
         if ! email_acme_valid "$email"; then
             echo -e "${RED}Email tidak valid. Dibatalkan.${NC}"
             return 1
         fi
     fi
-    if ! "$HOME/.acme.sh/acme.sh" --register-account --server letsencrypt -m "$email" >/dev/null 2>&1; then
-        echo -e "${RED}Gagal mendaftarkan email ke CA. Periksa koneksi.${NC}"
-        return 1
+
+    echo -e "${YELLOW}Mendaftarkan email ke CA (timeout ${timeout_s}s)...${NC}"
+    if command -v timeout >/dev/null 2>&1; then
+        timeout "$timeout_s" "$HOME/.acme.sh/acme.sh" --register-account \
+            --server "${ACME_SERVER:-letsencrypt}" -m "$email" || rc=$?
+    else
+        "$HOME/.acme.sh/acme.sh" --register-account \
+            --server "${ACME_SERVER:-letsencrypt}" -m "$email" || rc=$?
+    fi
+    if [ "$rc" -ne 0 ]; then
+        echo -e "${YELLOW}Registrasi email gagal/timeout (rc=$rc). Instalasi tetap dilanjutkan.${NC}"
+        return 0
     fi
     env_set "ACME_Email" "$email"
     echo -e "${GREEN}Email akun ACME tersimpan: ${email}${NC}"
