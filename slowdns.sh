@@ -115,10 +115,13 @@ else
     [ -n "$upstream_input" ] && upstream="$upstream_input"
 fi
 
-record_type="${SLOWDNS_EXTRA_ARGS:-auto}"
+record_type="${SLOWDNS_EXTRA_ARGS:-}"
+record_type="${record_type#-record-type }"
+[ -z "$record_type" ] && record_type="auto"
 
 # Hindari auto :53 karena systemd-resolved memakai 127.0.0.53/54.
 listen_ip="${SLOWDNS_UDP_ADDR:-}"
+listen_ip="${listen_ip%:*}"
 if [ -z "$listen_ip" ]; then
     listen_ip="$(ip -o -4 addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}')"
 fi
@@ -201,10 +204,6 @@ EOF
     echo -e "${YELLOW}Dispatcher: unit terpasang, belum di-start. Aktifkan lewat menu setelah konfirmasi.${NC}"
 else
     echo -e "${YELLOW}Dispatcher: script/python3 tidak ada, unit tidak dibuat.${NC}"
-fi
-
-if ! grep -q '^SLOWDNS_EXTRA_ARGS=' "$INSTALL_DIR/slowdns.env" 2>/dev/null; then
-    echo "SLOWDNS_EXTRA_ARGS=\"-record-type ${record_type}\"" >> "$INSTALL_DIR/slowdns.env"
 fi
 
 if [ "$ENV_BACKUP" -eq 1 ]; then
