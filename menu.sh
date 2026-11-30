@@ -3293,7 +3293,7 @@ conf_slowdns_control() {
         st=$(systemctl is-active slowdns 2>/dev/null)
         [ -z "$st" ] && st="inactive"
         echo -e "Status Service : ${GREEN}${st}${NC}"
-        echo -e "Port UDP       : ${YELLOW}5300${NC} (redirect dari 53)"
+        echo -e "Port UDP       : ${YELLOW}${SLOWDNS_LISTEN_IP:-0.0.0.0}:53${NC} (langsung, tanpa redirect)"
         echo -e "SlowDNS NS       : ${YELLOW}${SLOWDNS_NS:-BELUM DIATUR}${NC}"
         echo -e "SlowDNS Domain   : ${YELLOW}${SLOWDNS_DOMAIN:-BELUM DIATUR}${NC}"
         echo -e "SlowDNS PubKey   : ${YELLOW}${SLOWDNS_PUBKEY:-BELUM DIATUR}${NC}"
