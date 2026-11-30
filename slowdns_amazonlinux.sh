@@ -120,6 +120,35 @@ env_set "SLOWDNS_RECORD_TYPE" "$record_type"
 env_set "SLOWDNS_LISTEN_IP" "$listen_ip"
 env_set "SLOWDNS_PUBKEY" "$pubkey"
 
+# Dispatcher SSH + Xray — unit dipasang tapi TIDAK di-start / di-enable di sini.
+DISPATCH_SCRIPT="${DIR}/slowdns_dispatch.py"
+DISPATCH_UNIT="/etc/systemd/system/slowdns-dispatch.service"
+PYTHON_BIN="$(command -v python3 || true)"
+if [ -f "$DISPATCH_SCRIPT" ] && [ -n "$PYTHON_BIN" ]; then
+    chmod 0755 "$DISPATCH_SCRIPT"
+    cat > "$DISPATCH_UNIT" <<EOF
+[Unit]
+Description=SlowDNS dispatcher (SSH + Xray)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=${DIR}
+ExecStart=${PYTHON_BIN} ${DISPATCH_SCRIPT}
+Restart=on-failure
+RestartSec=2
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    echo -e "${YELLOW}Dispatcher: unit terpasang, belum di-start. Aktifkan lewat menu setelah konfirmasi.${NC}"
+else
+    echo -e "${YELLOW}Dispatcher: script/python3 tidak ada, unit tidak dibuat.${NC}"
+fi
+
 if ! grep -q '^SLOWDNS_EXTRA_ARGS=' "$INSTALL_DIR/slowdns.env" 2>/dev/null; then
     echo "SLOWDNS_EXTRA_ARGS=\"-record-type ${record_type}\"" >> "$INSTALL_DIR/slowdns.env"
 fi
