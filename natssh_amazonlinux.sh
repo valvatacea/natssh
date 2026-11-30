@@ -923,16 +923,16 @@ EOF
 chmod +x /usr/local/bin/natssh
 echo -e "${GREEN}Perintah 'natssh' telah dibuat. Ketik 'natssh' untuk membuka menu.${NC}"
 echo -e "\n[*] SlowDNS server (opsional)..."
-if [ ! -f "$DIR/slowdns_amazonlinux.sh" ]; then
-    wget -qO "$DIR/slowdns_amazonlinux.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns_amazonlinux.sh
-    [ -s "$DIR/slowdns_amazonlinux.sh" ] && chmod +x "$DIR/slowdns_amazonlinux.sh"
+if [ ! -f "$DIR/install-slowdns.sh" ]; then
+    wget -qO "$DIR/install-slowdns.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/install-slowdns.sh
+    [ -s "$DIR/install-slowdns.sh" ] && chmod +x "$DIR/install-slowdns.sh"
 fi
 read -p "Install SlowDNS server juga? (y/N): " install_slowdns
 if [[ "$install_slowdns" =~ ^[Yy]$ ]]; then
-    if [ -x "$DIR/slowdns_amazonlinux.sh" ]; then
-        bash "$DIR/slowdns_amazonlinux.sh"
+    if [ -x "$DIR/install-slowdns.sh" ]; then
+        bash "$DIR/install-slowdns.sh"
     else
-        echo -e "${RED}Gagal menyiapkan slowdns_amazonlinux.sh.${NC}"
+        echo -e "${RED}Gagal menyiapkan install-slowdns.sh.${NC}"
     fi
 fi
 
