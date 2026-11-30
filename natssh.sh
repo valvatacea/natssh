@@ -631,7 +631,7 @@ export CF_Email="${CF_Email:-}"
 if "$HOME/.acme.sh/acme.sh" --issue --dns dns_cf -d "${root_domain}" -k ec-256 --server letsencrypt --home "$HOME/.acme.sh" --force; then
     mkdir -p /etc/nginx/ssl
     "$HOME/.acme.sh/acme.sh" --install-cert -d "${root_domain}" --home "$HOME/.acme.sh" \
-        --ecc-key-file /etc/nginx/ssl/natssh_key.pem \
+        --key-file /etc/nginx/ssl/natssh_key.pem \
         --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
         --reloadcmd "systemctl reload nginx 2>/dev/null || true"
     echo -e "${GREEN}Sertifikat berhasil dibuat di /etc/nginx/ssl/${NC}"
