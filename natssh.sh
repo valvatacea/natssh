@@ -879,14 +879,13 @@ EOF
 chmod +x /usr/local/bin/natssh
 echo -e "${GREEN}Perintah 'natssh' telah dibuat. Ketik 'natssh' untuk membuka menu.${NC}"
 echo -e "\n[*] SlowDNS server (opsional)..."
-if [ ! -f "$DIR/install-slowdns.sh" ]; then
-    wget -qO "$DIR/install-slowdns.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/install-slowdns.sh
-    [ -s "$DIR/install-slowdns.sh" ] && chmod +x "$DIR/install-slowdns.sh"
+if [ ! -f "$DIR/slowdns/install-slowdns.sh" ]; then
+    echo -e "${RED}Wrapper SlowDNS tidak ditemukan: $DIR/slowdns/install-slowdns.sh${NC}"
 fi
 read -p "Install SlowDNS server juga? (y/N): " install_slowdns
 if [[ "$install_slowdns" =~ ^[Yy]$ ]]; then
-    if [ -x "$DIR/install-slowdns.sh" ]; then
-        bash "$DIR/install-slowdns.sh"
+    if [ -x "$DIR/slowdns/install-slowdns.sh" ]; then
+        bash "$DIR/slowdns/install-slowdns.sh"
     else
         echo -e "${RED}Gagal menyiapkan install-slowdns.sh.${NC}"
     fi
