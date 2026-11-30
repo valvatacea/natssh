@@ -100,7 +100,7 @@ while [ -z "$sdd" ]; do
     fi
     if [[ ! "$sdd" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
         echo -e "${RED}Format Domain salah. Contoh: ns1.kkkumanami.my.id${NC}"
-        ns=""
+        sdd=""
         continue
     fi
 done
