@@ -67,10 +67,11 @@ _rollback() {
 trap _rollback EXIT
 
 # Semua variabel dipertahankan; tidak ada yang dihapus.
-# Domain diambil dari argumen caller ($1), fallback ke env SLOWDNS_HOST/DOMAIN.
-domain="${1:-}"
-domain="$(echo "$domain" | xargs)"
-[ -n "$domain" ] || { echo -e "${RED}Domain wajib diisi (argumen atau SLOWDNS_HOST/DOMAIN).${NC}"; exit 1; }
+# Domain untuk SlowDNS — prompt interaktif saat instalasi (bukan dari argumen caller)
+read -p "SlowDNS Domain (contoh: d4.kkkumanami.my.id): " domain_input
+domain_input="$(echo "$domain_input" | xargs)"
+[ -n "$domain_input" ] || { echo -e "${RED}SlowDNS Domain wajib diisi.${NC}"; exit 1; }
+domain="$domain_input"
 
 ns="${SLOWDNS_NS:-}"
 read -p "SlowDNS NS (kosong = pakai nilai di .env): " ns_input
@@ -122,14 +123,15 @@ if [ ! -s "$INSTALL_DIR/server.key" ]; then
 fi
 
 echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, NS ${ns}) ..."
-# Tulis konfigurasi ke slowdns.env agar install.sh install non-interaktif (read_config, bukan new_config)
+# Tulis konfigurasi ke slowdns.env (sumber tunggal untuk semua variabel SlowDNS)
 cat > "$INSTALL_DIR/slowdns.env" <<EOF
-SLOWDNS_BINARY="slowdns"
-SLOWDNS_UDP_ADDR="${listen_ip}:53"
-SLOWDNS_DOMAIN="${domain}"
+SLOWDNS_HOST="${domain}"
+SLOWDNS_DOMAIN="${ns}"
 SLOWDNS_UPSTREAM_ADDR="${upstream}"
-SLOWDNS_PRIVKEY_FILE="$INSTALL_DIR/server.key"
+SLOWDNS_UDP_ADDR="${listen_ip}:53"
 SLOWDNS_EXTRA_ARGS="-record-type ${record_type}"
+SLOWDNS_PRIVKEY_FILE="$INSTALL_DIR/server.key"
+SLOWDNS_PUBKEY=""
 EOF
 chmod 0600 "$INSTALL_DIR/slowdns.env"
 bash "$INSTALL_DIR/install.sh" install
@@ -137,12 +139,14 @@ bash "$INSTALL_DIR/install.sh" install
 [ -s "$INSTALL_DIR/server.pub" ] || { echo -e "${RED}server.pub tidak dibuat.${NC}"; exit 1; }
 pubkey="$(tr -d '[:space:]' < "$INSTALL_DIR/server.pub")"
 
-
-env_set "SLOWDNS_NS" "$ns"
-env_set "SLOWDNS_UPSTREAM" "$upstream"
-env_set "SLOWDNS_RECORD_TYPE" "$record_type"
-env_set "SLOWDNS_LISTEN_IP" "$listen_ip"
-env_set "SLOWDNS_PUBKEY" "$pubkey"
+# Simpan SLOWDNS_PUBKEY ke slowdns.env
+if [ -f "$INSTALL_DIR/slowdns.env" ]; then
+    if grep -q "^SLOWDNS_PUBKEY=" "$INSTALL_DIR/slowdns.env"; then
+        sed -i "s|^SLOWDNS_PUBKEY=.*|SLOWDNS_PUBKEY=$pubkey|" "$INSTALL_DIR/slowdns.env"
+    else
+        echo "SLOWDNS_PUBKEY=$pubkey" >> "$INSTALL_DIR/slowdns.env"
+    fi
+fi
 
 # Dispatcher SSH + Xray — unit dipasang tapi TIDAK di-start / di-enable di sini.
 DISPATCH_SCRIPT="${DIR}/slowdns_dispatch.py"
