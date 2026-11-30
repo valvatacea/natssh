@@ -3281,6 +3281,24 @@ conf_slowdns_keypair_regenerate() {
     fi
 }
 
+_konfirmasi_restart_slowdns() {
+    local jawab
+    if [ ! -f /etc/systemd/system/slowdns.service ]; then
+        echo -e "${YELLOW}Unit slowdns belum ada; restart dilewati.${NC}"
+        return 0
+    fi
+    read -p "Restart slowdns.service sekarang agar upstream baru dipakai? (y/N): " jawab || return 0
+    if [[ "$jawab" =~ ^[Yy]$ ]]; then
+        if systemctl restart slowdns >/dev/null 2>&1; then
+            echo -e "${GREEN}slowdns.service direstart.${NC}"
+        else
+            echo -e "${RED}Gagal restart slowdns.service. Cek: journalctl -u slowdns -n 20${NC}"
+        fi
+    else
+        echo -e "${YELLOW}Restart ditunda — upstream baru belum berlaku sampai service direstart.${NC}"
+    fi
+}
+
 conf_slowdns_var_edit() {
     local key="$1" label="$2" def="$3" cur value port
     muat_env
@@ -3310,6 +3328,9 @@ conf_slowdns_var_edit() {
     fi
     muat_env
     echo -e "${GREEN}${label} tersimpan: ${value}${NC}"
+    if [ "$key" = "SLOWDNS_UPSTREAM" ]; then
+        _konfirmasi_restart_slowdns
+    fi
 }
 
 conf_slowdns_record_type_edit() {
@@ -3386,7 +3407,7 @@ conf_slowdns_dispatch_menu() {
                 _set_dispatch_env SLOWDNS_UPSTREAM "$upstream"
                 muat_env
                 echo -e "${GREEN}Dispatcher -> ${val}, upstream -> ${upstream}${NC}"
-                echo -e "${YELLOW}Restart service setelah konfirmasi.${NC}"
+                _konfirmasi_restart_slowdns
                 pause
                 ;;
             2) conf_slowdns_var_edit SLOWDNS_DISPATCH_LISTEN "Listen" "127.0.0.1:20022"; pause ;;
@@ -3403,7 +3424,7 @@ conf_slowdns_dispatch_menu() {
                 _set_dispatch_env SLOWDNS_UPSTREAM "$upstream"
                 muat_env
                 echo -e "${GREEN}Upstream tersinkron: ${upstream}${NC}"
-                echo -e "${YELLOW}Restart slowdns.service setelah konfirmasi.${NC}"
+                _konfirmasi_restart_slowdns
                 pause
                 ;;
             0) return ;;

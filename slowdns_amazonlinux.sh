@@ -78,10 +78,15 @@ ns_input="$(echo "$ns_input" | xargs)"
 [ -n "$ns" ] || { echo -e "${RED}NS wajib diisi.${NC}"; exit 1; }
 [[ "$ns" =~ ^[a-zA-Z0-9.-]{3,100}$ ]] || { echo -e "${RED}Format NS salah.${NC}"; exit 1; }
 
-upstream="${SLOWDNS_UPSTREAM:-127.0.0.1:22}"
-read -p "Upstream SSH [$upstream]: " upstream_input
-upstream_input="$(echo "$upstream_input" | xargs)"
-[ -n "$upstream_input" ] && upstream="$upstream_input"
+if [ "${SLOWDNS_DISPATCH_ENABLED:-0}" = "1" ]; then
+    upstream="${SLOWDNS_UPSTREAM:-${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}}"
+    echo -e "${YELLOW}Dispatcher aktif — upstream dikunci ke ${upstream} (tidak ditanya/ diubah).${NC}"
+else
+    upstream="${SLOWDNS_UPSTREAM:-127.0.0.1:22}"
+    read -p "Upstream SSH [$upstream]: " upstream_input
+    upstream_input="$(echo "$upstream_input" | xargs)"
+    [ -n "$upstream_input" ] && upstream="$upstream_input"
+fi
 
 record_type="${SLOWDNS_RECORD_TYPE:-auto}"
 
