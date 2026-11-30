@@ -408,6 +408,8 @@ systemctl daemon-reload
 systemctl enable natssh-ws.service
 systemctl start natssh-ws.service
 echo -e "${GREEN}Service natssh-ws berhasil dibuat dan dijalankan!${NC}"
+cek_reuse "WS" "$ws_port" "$WS_PORT_WAS_USED" "python3" || true
+cek_reuse "DIRECT" "$direct_port" "$DIRECT_PORT_WAS_USED" "python3" || true
 ## Fase 5: Service Systemd & .env Configuration (selesai)
 
 ## Fase 6: badvpn-udpgw & Nginx Install (selesai)
@@ -691,8 +693,10 @@ if [ "${CERT_OK:-0}" = "1" ]; then
     systemctl enable nginx >/dev/null 2>&1 || true
     systemctl start nginx >/dev/null 2>&1 || true
     echo -e "${GREEN}Nginx dijalankan.${NC}"
+    cek_reuse "NGINX" "$nginx_port" "$NGINX_PORT_WAS_USED" "nginx" || true
 else
     echo -e "${YELLOW}Nginx tidak dijalankan (sertifikat gagal). Aktifkan setelah sertifikat dibuat.${NC}"
+    echo -e "${YELLOW}PORT NGINX ${nginx_port}: DITUNDA — nginx tidak dijalankan${NC}"
 fi
 
 echo -e "\n[*] Menginstal modul Nginx Stream untuk SSH Direct (TCP proxy)..."
@@ -732,7 +736,12 @@ stream {
     include /etc/nginx/stream.d/*.conf;
 }
 EOF
-echo -e "${YELLOW}Nginx Stream tidak dijalankan saat instalasi (sertifikat belum dibuat).${NC}"
+if [ "${CERT_OK:-0}" = "1" ]; then
+    echo -e "${GREEN}Nginx Stream siap (config ditulis, akan aktif setelah nginx dimuat ulang).${NC}"
+else
+    echo -e "${YELLOW}Nginx Stream tidak dijalankan (sertifikat gagal).${NC}"
+    echo -e "${YELLOW}PORT STREAM ${stream_port}: DITUNDA — nginx tidak dijalankan${NC}"
+fi
 
 echo -e "\n[*] Menyiapkan service NATSSH speed limit (tidak diaktifkan otomatis)..."
 cat > /etc/systemd/system/natssh-speed.service <<EOF
@@ -886,12 +895,6 @@ if [[ "$install_slowdns" =~ ^[Yy]$ ]]; then
         echo -e "${RED}Gagal menyiapkan slowdns.sh.${NC}"
     fi
 fi
-
-echo -e "\n=== PORT REUSE CHECK ==="
-cek_reuse "WS" "$ws_port" "$WS_PORT_WAS_USED" "python3" || true
-cek_reuse "DIRECT" "$direct_port" "$DIRECT_PORT_WAS_USED" "python3" || true
-echo -e "${YELLOW}PORT NGINX ${nginx_port}: DITUNDA — nginx tidak dijalankan saat instalasi${NC}"
-echo -e "${YELLOW}PORT STREAM ${stream_port}: DITUNDA — nginx tidak dijalankan saat instalasi${NC}"
 
 echo -e "\n${CYAN}================================================${NC}"
 echo -e "${GREEN} INSTALASI SELESAI!                             ${NC}"
