@@ -622,9 +622,23 @@ else
     echo -e "${GREEN}idn siap.${NC}"
 fi
 
-echo -e "\n[*] Pembuatan sertifikat dilewati saat instalasi."
-echo -e "${YELLOW}Jalankan menu natssh → Terbitkan ulang sertifikat setelah instalasi.${NC}"
-mkdir -p /etc/nginx/ssl
+echo -e "\n[*] Membuat sertifikat SSL untuk ${root_domain} via acme.sh (DNS Challenge Cloudflare)..."
+export CF_Token="${CF_Token:-}"
+export CF_Key="${CF_Key:-}"
+export CF_Email="${CF_Email:-}"
+if "$HOME/.acme.sh/acme.sh" --issue --dns dns_cf -d "${root_domain}" -k ec-256 --server letsencrypt --home "$HOME/.acme.sh" --force; then
+    mkdir -p /etc/nginx/ssl
+    "$HOME/.acme.sh/acme.sh" --install-cert -d "${root_domain}" --home "$HOME/.acme.sh" \
+        --ecc-key-file /etc/nginx/ssl/natssh_key.pem \
+        --fullchain-file /etc/nginx/ssl/natssh_fullchain.pem \
+        --reloadcmd "systemctl reload nginx 2>/dev/null || true"
+    echo -e "${GREEN}Sertifikat berhasil dibuat di /etc/nginx/ssl/${NC}"
+    CERT_OK=1
+else
+    echo -e "${RED}Gagal membuat sertifikat SSL.${NC}"
+    echo -e "${YELLOW}Nginx tidak dijalankan. Jalankan menu natssh → Terbitkan ulang sertifikat setelah DNS siap.${NC}"
+    CERT_OK=0
+fi
 
 
 cat > /etc/nginx/sites-available/natssh-ws <<EOF
@@ -672,7 +686,14 @@ sed -i 's/^[[:space:]]*worker_connections .*/    worker_connections 4096;/' /etc
 if ! grep -q 'worker_rlimit_nofile' /etc/nginx/nginx.conf; then
     sed -i '/^pid \/run\/nginx\.pid;$/a worker_rlimit_nofile 65535;' /etc/nginx/nginx.conf
 fi
-echo -e "${YELLOW}nginx tidak dijalankan saat instalasi (sertifikat belum dibuat).${NC}"
+if [ "${CERT_OK:-0}" = "1" ]; then
+    echo -e "${GREEN}Sertifikat siap, menyalakan nginx...${NC}"
+    systemctl enable nginx >/dev/null 2>&1 || true
+    systemctl start nginx >/dev/null 2>&1 || true
+    echo -e "${GREEN}Nginx dijalankan.${NC}"
+else
+    echo -e "${YELLOW}Nginx tidak dijalankan (sertifikat gagal). Aktifkan setelah sertifikat dibuat.${NC}"
+fi
 
 echo -e "\n[*] Menginstal modul Nginx Stream untuk SSH Direct (TCP proxy)..."
 apt-get install -y libnginx-mod-stream >/dev/null 2>&1
