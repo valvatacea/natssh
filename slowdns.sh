@@ -132,6 +132,15 @@ if [ -f "${DIR}/dnstt/server.key" ] && [ ! -f "$INSTALL_DIR/server.key" ]; then
     echo -e "${YELLOW}Mencoba memakai keypair DNSTT lama.${NC}"
 fi
 
+# Pastikan keypair sudah ada agar install.sh read_config tidak gagal
+# (install.sh hanya generate key di write_files, yang dipanggil setelah read_config)
+if [ ! -s "$INSTALL_DIR/server.key" ]; then
+    echo -e "${YELLOW}Menghasilkan keypair SlowDNS...${NC}"
+    "$INSTALL_DIR/slowdns" -gen-key -privkey-file "$INSTALL_DIR/server.key" -pubkey-file "$INSTALL_DIR/server.pub" >/dev/null 2>&1 || true
+    chmod 0600 "$INSTALL_DIR/server.key" 2>/dev/null || true
+    chmod 0644 "$INSTALL_DIR/server.pub" 2>/dev/null || true
+fi
+
 echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, NS ${ns}) ..."
 # Tulis konfigurasi ke slowdns.env agar install.sh install non-interaktif (read_config, bukan new_config)
 cat > "$INSTALL_DIR/slowdns.env" <<EOF
