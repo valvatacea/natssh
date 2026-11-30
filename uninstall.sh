@@ -180,6 +180,7 @@ else
           "$DIR"/ws_match.py "$DIR"/generate_cdn_geo.sh "$DIR"/unsuspend.sh \
           "$DIR"/apply_speed.sh "$DIR"/install.sh "$DIR"/install_amazonlinux.sh \
           "$DIR"/install_api.sh "$DIR"/install_dnstt.sh "$DIR"/install_dnstt_amazonlinux.sh \
+          "$DIR"/install-slowdns.sh "$DIR"/dispatcher.py "$DIR"/menu-slowdns.sh \
           "$DIR"/.api_token "$DIR"/api.log
     if ask "Hapus juga log, backup, banner, config, dan cache? (y/N):"; then
         rm -rf "$DIR"/banners "$DIR"/logs "$DIR"/config "$DIR"/api "$DIR"/packages \
