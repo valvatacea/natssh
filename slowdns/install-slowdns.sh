@@ -43,6 +43,30 @@ echo -e "${YELLOW}================================================${NC}"
 echo -e "Folder kerja: ${BASE_DIR}"
 echo ""
 
+# Ekstrak file tar di awal jika install.sh atau binary belum ada
+TAR_FILE=""
+shopt -s nullglob
+for cand in "${BASE_DIR}/slowdns.tar" "${BASE_DIR}/slowdns.tar.gz" "${BASE_DIR}/slowdns.tgz" \
+            "${BASE_DIR}/../packages/slowdns.tar" "${BASE_DIR}/../packages/slowdns.tar.gz" "${BASE_DIR}/../packages/slowdns.tgz" \
+            "${BASE_DIR}/../packages/slowdns-"*.tar.gz "${BASE_DIR}/../packages/slowdns-"*.tar "${BASE_DIR}/../packages/slowdns-"*.tgz; do
+    if [ -f "${cand}" ]; then
+        TAR_FILE="${cand}"
+        break
+    fi
+done
+shopt -u nullglob
+
+if [ -n "${TAR_FILE}" ]; then
+    echo -e "${YELLOW}Mengekstrak ${TAR_FILE} ...${NC}"
+    case "${TAR_FILE}" in
+        *.tar.gz|*.tgz) tar -xzf "${TAR_FILE}" -C "${BASE_DIR}" ;;
+        *.tar) tar -xf "${TAR_FILE}" -C "${BASE_DIR}" ;;
+        *) echo -e "${RED}Format tar tidak dikenal: ${TAR_FILE}${NC}"; exit 1 ;;
+    esac
+    echo -e "${GREEN}Ekstraksi selesai.${NC}"
+    echo ""
+fi
+
 # Cek file install.sh dan binary
 if [ ! -x "${INSTALL_SH}" ]; then
     echo -e "${RED}install.sh tidak ditemukan atau tidak executable di ${BASE_DIR}${NC}"
