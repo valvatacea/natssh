@@ -73,33 +73,33 @@ _rollback() {
 trap _rollback EXIT
 
 # Semua variabel dipertahankan; tidak ada yang dihapus.
-# Domain untuk SlowDNS — prompt interaktif saat instalasi (bukan dari argumen caller)
-read -p "SlowDNS Domain (contoh: d4.kkkumanami.my.id): " domain_input
-domain_input="$(echo "$domain_input" | xargs)"
-[ -n "$domain_input" ] || { echo -e "${RED}SlowDNS Domain wajib diisi.${NC}"; exit 1; }
-domain="$domain_input"
+# Host untuk SlowDNS — prompt interaktif saat instalasi (bukan dari argumen caller)
+read -p "SlowDNS Host (contoh: d4.kkkumanami.my.id): " host_input
+host_input="$(echo "$host_input" | xargs)"
+[ -n "$host_input" ] || { echo -e "${RED}SlowDNS Host tidak wajib diisi.${NC}"; exit 1; }
+domain="$host_input"
 
-ns="${SLOWDNS_DOMAIN:-}"
+sdd="${SLOWDNS_DOMAIN:-}"
 
-while [ -z "$ns" ]; do
-    read -p "SlowDNS NS (wajib; kosong = pakai .env jika ada, 0 = lewati SlowDNS): " ns_input
-    ns_input="$(echo "$ns_input" | xargs)"
+while [ -z "$sdd" ]; do
+    read -p "SlowDNS Domain (SlowDNS domain wajib diisi.): " domain_input
+    domain_input="$(echo "$domain_input" | xargs)"
 
-    case "$ns_input" in
+    case "$domain_input" in
         0|batal|Batal)
             echo -e "${YELLOW}SlowDNS dilewati. Instalasi natssh tetap dilanjutkan.${NC}"
             exit 0
             ;;
     esac
 
-    [ -n "$ns_input" ] && ns="$ns_input"
+    [ -n "$domain_input" ] && sdd="$domain_input"
 
-    if [ -z "$ns" ]; then
-        echo -e "${YELLOW}NS masih kosong dan slowdns.env belum punya SLOWDNS_DOMAIN. Silakan isi ulang.${NC}"
+    if [ -z "$sdd" ]; then
+        echo -e "${YELLOW}Domain masih kosong dan slowdns.env belum punya SLOWDNS_DOMAIN. Silakan isi ulang.${NC}"
         continue
     fi
-    if [[ ! "$ns" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
-        echo -e "${RED}Format NS salah. Contoh: ns1.kkkumanami.my.id${NC}"
+    if [[ ! "$sdd" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
+        echo -e "${RED}Format Domain salah. Contoh: ns1.kkkumanami.my.id${NC}"
         ns=""
         continue
     fi
