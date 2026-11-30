@@ -713,6 +713,7 @@ fi
 if ! [[ "$stream_port" =~ ^[0-9]+$ ]] || [ "$stream_port" -lt 1 ] || [ "$stream_port" -gt 65535 ]; then
     echo "Port tidak valid!"; exit 1
 fi
+env_set "NGINX_STREAM_PORT" "$stream_port"
 STREAM_PORT_WAS_USED=0
 if ss -tln | grep -q ":${stream_port} "; then
     STREAM_PORT_WAS_USED=1
