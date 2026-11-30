@@ -96,10 +96,10 @@ else
     [ -n "$upstream_input" ] && upstream="$upstream_input"
 fi
 
-record_type="auto"
+record_type="${SLOWDNS_RECORD_TYPE:-auto}"
 
 # Hindari auto :53 karena systemd-resolved memakai 127.0.0.53/54.
-listen_ip=""
+listen_ip="${SLOWDNS_LISTEN_IP:-}"
 if [ -z "$listen_ip" ]; then
     listen_ip="$(ip -o -4 addr show scope global 2>/dev/null | awk '{split($4,a,"/"); print a[1]; exit}')"
 fi
