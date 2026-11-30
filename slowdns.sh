@@ -72,11 +72,30 @@ domain="$(echo "$domain" | xargs)"
 [ -n "$domain" ] || { echo -e "${RED}SLOWDNS_HOST / DOMAIN wajib diisi.${NC}"; exit 1; }
 
 ns="${SLOWDNS_NS:-}"
-read -p "SlowDNS NS (kosong = pakai nilai di .env): " ns_input
-ns_input="$(echo "$ns_input" | xargs)"
-[ -n "$ns_input" ] && ns="$ns_input"
-[ -n "$ns" ] || { echo -e "${RED}NS wajib diisi.${NC}"; exit 1; }
-[[ "$ns" =~ ^[a-zA-Z0-9.-]{3,100}$ ]] || { echo -e "${RED}Format NS salah.${NC}"; exit 1; }
+
+while [ -z "$ns" ]; do
+    read -p "SlowDNS NS (wajib; kosong = pakai .env jika ada, 0 = lewati SlowDNS): " ns_input
+    ns_input="$(echo "$ns_input" | xargs)"
+
+    case "$ns_input" in
+        0|batal|Batal)
+            echo -e "${YELLOW}SlowDNS dilewati. Instalasi natssh tetap dilanjutkan.${NC}"
+            exit 0
+            ;;
+    esac
+
+    [ -n "$ns_input" ] && ns="$ns_input"
+
+    if [ -z "$ns" ]; then
+        echo -e "${YELLOW}NS masih kosong dan .env belum punya SLOWDNS_NS. Silakan isi ulang.${NC}"
+        continue
+    fi
+    if [[ ! "$ns" =~ ^[a-zA-Z0-9.-]{3,100}$ ]]; then
+        echo -e "${RED}Format NS salah. Contoh: ns1.kkkumanami.my.id${NC}"
+        ns=""
+        continue
+    fi
+done
 
 if [ "${SLOWDNS_DISPATCH_ENABLED:-0}" = "1" ]; then
     upstream="${SLOWDNS_UPSTREAM:-${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}}"
