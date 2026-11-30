@@ -72,7 +72,7 @@ rm -f /etc/nginx/sites-enabled/natssh-ws /etc/nginx/sites-available/natssh-ws
 rm -f /etc/nginx/conf.d/cdn-label.conf
 rm -f /etc/nginx/stream.conf
 rm -f /etc/nginx/stream.d/ssh_direct.conf
-rm -f /etc/nginx/stream.d/sni.conf
+rm -f /etc/nginx/stream.d/dnstt.conf /etc/nginx/stream.d/sni.conf
 sed -i '/include \/etc\/nginx\/stream\.conf;/d' /etc/nginx/nginx.conf 2>/dev/null || true
 rm -f /etc/nginx/ssl/natssh.pem /etc/nginx/ssl/natssh_key.pem /etc/nginx/ssl/natssh_fullchain.pem /etc/nginx/ssl/natssh.crt /etc/nginx/ssl/natssh.key
 if systemctl is-active --quiet nginx 2>/dev/null; then
