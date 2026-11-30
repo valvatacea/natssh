@@ -74,17 +74,17 @@ trap _rollback EXIT
 
 # Semua variabel dipertahankan; tidak ada yang dihapus.
 # Domain untuk SlowDNS — prompt interaktif saat instalasi (bukan dari argumen caller)
-read -p "SlowDNS Domain (contoh: d4.kkkumanami.my.id): " domain_input
-domain_input="$(echo "$domain_input" | xargs)"
-[ -n "$domain_input" ] || { echo -e "${RED}SlowDNS Domain wajib diisi.${NC}"; exit 1; }
-domain="$domain_input"
+read -p "SlowDNS Host (contoh: d4.kkkumanami.my.id): " host_input
+host_input="$(echo "$host_input" | xargs)"
+[ -n "$host_input" ] || { echo -e "${RED}SlowDNS Host tidak wajib diisi.${NC}"; exit 1; }
+host="$host_input"
 
-ns="${SLOWDNS_DOMAIN:-}"
-read -p "SlowDNS NS (kosong = pakai nilai di .env): " ns_input
-ns_input="$(echo "$ns_input" | xargs)"
-[ -n "$ns_input" ] && ns="$ns_input"
-[ -n "$ns" ] || { echo -e "${RED}NS wajib diisi.${NC}"; exit 1; }
-[[ "$ns" =~ ^[a-zA-Z0-9.-]{3,100}$ ]] || { echo -e "${RED}Format NS salah.${NC}"; exit 1; }
+sdd="${SLOWDNS_DOMAIN:-}"
+read -p "SlowDNS Domain (kosong = pakai nilai di .env): " domain_input
+domain_input="$(echo "$domain_input" | xargs)"
+[ -n "$domain_input" ] && sdd="$domain_input"
+[ -n "$sdd" ] || { echo -e "${RED}Domain wajib diisi.${NC}"; exit 1; }
+[[ "$sdd" =~ ^[a-zA-Z0-9.-]{3,100}$ ]] || { echo -e "${RED}Format Domain salah.${NC}"; exit 1; }
 
 if [ "${SLOWDNS_DISPATCH_ENABLED:-0}" = "1" ]; then
     upstream="${SLOWDNS_UPSTREAM:-${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}}"
@@ -128,11 +128,11 @@ if [ ! -s "$INSTALL_DIR/server.key" ]; then
     chmod 0644 "$INSTALL_DIR/server.pub" 2>/dev/null || true
 fi
 
-echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, NS ${ns}) ..."
+echo -e "[*] Menjalankan installer paket SlowDNS (listen ${listen_ip}:53, NS ${sdd}) ..."
 # Tulis konfigurasi ke slowdns.env (sumber tunggal untuk semua variabel SlowDNS)
 cat > "$INSTALL_DIR/slowdns.env" <<EOF
-SLOWDNS_HOST="${domain}"
-SLOWDNS_DOMAIN="${ns}"
+SLOWDNS_HOST="${host}"
+SLOWDNS_DOMAIN="${sdd}"
 SLOWDNS_UPSTREAM_ADDR="${upstream}"
 SLOWDNS_UDP_ADDR="${listen_ip}:53"
 SLOWDNS_EXTRA_ARGS="-record-type ${record_type}"
@@ -194,6 +194,6 @@ trap - EXIT
 
 echo -e "\n${GREEN}SlowDNS siap.${NC}"
 echo -e "Service : ${YELLOW}systemctl status slowdns${NC}"
-echo -e "NS      : ${GREEN}${ns}${NC}"
+echo -e "NS      : ${GREEN}${sdd}${NC}"
 echo -e "PubKey  : ${GREEN}${pubkey}${NC}"
 echo -e "${YELLOW}Pastikan DNS dan UDP 53 publik sudah diarahkan ke VPS oleh kamu.${NC}"
