@@ -3301,6 +3301,58 @@ _konfirmasi_restart_slowdns() {
     fi
 }
 
+_konfirmasi_dispatch_service() {
+    local aksi="$1" jawab pertanyaan
+    if [ ! -f /etc/systemd/system/slowdns-dispatch.service ]; then
+        echo -e "${YELLOW}Unit slowdns-dispatch belum ada; jalankan installer dulu.${NC}"
+        return 1
+    fi
+    case "$aksi" in
+        start) pertanyaan="Start dan enable slowdns-dispatch.service sekarang? (y/N): " ;;
+        stop) pertanyaan="Stop dan disable slowdns-dispatch.service sekarang? (y/N): " ;;
+        restart) pertanyaan="Restart slowdns-dispatch.service agar config baru dipakai? (y/N): " ;;
+        *) return 1 ;;
+    esac
+    read -p "$pertanyaan" jawab || return 1
+    if [[ ! "$jawab" =~ ^[Yy]$ ]]; then
+        echo -e "${YELLOW}Ditunda; service dispatcher belum diubah.${NC}"
+        return 1
+    fi
+    case "$aksi" in
+        start)
+            systemctl enable slowdns-dispatch >/dev/null 2>&1 || true
+            if systemctl start slowdns-dispatch >/dev/null 2>&1; then
+                echo -e "${GREEN}slowdns-dispatch aktif.${NC}"
+            else
+                echo -e "${RED}Gagal start slowdns-dispatch.${NC}"
+                return 1
+            fi
+            ;;
+        stop)
+            systemctl stop slowdns-dispatch >/dev/null 2>&1 || true
+            systemctl disable slowdns-dispatch >/dev/null 2>&1 || true
+            echo -e "${YELLOW}slowdns-dispatch dihentikan dan dinonaktifkan.${NC}"
+            ;;
+        restart)
+            if systemctl restart slowdns-dispatch >/dev/null 2>&1; then
+                echo -e "${GREEN}slowdns-dispatch direstart.${NC}"
+            else
+                echo -e "${RED}Gagal restart slowdns-dispatch.${NC}"
+                return 1
+            fi
+            ;;
+    esac
+    return 0
+}
+
+_konfirmasi_dispatch_jika_aktif() {
+    if [[ "${SLOWDNS_DISPATCH_ENABLED:-0}" != "1" ]]; then
+        echo -e "${YELLOW}Dispatcher mati; perubahan dipakai saat service di-start.${NC}"
+        return 1
+    fi
+    _konfirmasi_dispatch_service restart
+}
+
 conf_slowdns_var_edit() {
     local key="$1" label="$2" def="$3" cur value port
     muat_env
@@ -3380,6 +3432,7 @@ conf_slowdns_dispatch_menu() {
         echo -e "${YELLOW}   DISPATCHER SLOWDNS (SSH + XRAY)${NC}"
         garis
         echo -e "Status      : ${YELLOW}${SLOWDNS_DISPATCH_ENABLED:-0}${NC}"
+        echo -e "Service     : ${YELLOW}$(systemctl is-active slowdns-dispatch 2>/dev/null || echo inactive)${NC}"
         echo -e "Listen      : ${YELLOW}${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}${NC}"
         echo -e "SSH target  : ${YELLOW}${SLOWDNS_SSH_TARGET:-127.0.0.1:22}${NC}"
         echo -e "VMess       : ${YELLOW}${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}${NC}"
@@ -3409,14 +3462,34 @@ conf_slowdns_dispatch_menu() {
                 _set_dispatch_env SLOWDNS_UPSTREAM "$upstream"
                 muat_env
                 echo -e "${GREEN}Dispatcher -> ${val}, upstream -> ${upstream}${NC}"
-                _konfirmasi_restart_slowdns
+                if [[ "$val" = "1" ]]; then
+                    if _konfirmasi_dispatch_service start; then
+                        _konfirmasi_restart_slowdns
+                    else
+                        echo -e "${YELLOW}Dispatcher belum aktif; slowdns.service tidak di-restart.${NC}"
+                    fi
+                else
+                    _konfirmasi_dispatch_service stop
+                    _konfirmasi_restart_slowdns
+                fi
                 pause
                 ;;
-            2) conf_slowdns_var_edit SLOWDNS_DISPATCH_LISTEN "Listen" "127.0.0.1:20022"; pause ;;
-            3) conf_slowdns_var_edit SLOWDNS_SSH_TARGET "SSH target" "127.0.0.1:22"; pause ;;
-            4) conf_slowdns_var_edit SLOWDNS_VMESS_TARGET "VMess target" "127.0.0.1:10001"; pause ;;
-            5) conf_slowdns_var_edit SLOWDNS_VLESS_TARGET "VLESS target" "127.0.0.1:10002"; pause ;;
-            6) conf_slowdns_var_edit SLOWDNS_TROJAN_TARGET "Trojan target" "127.0.0.1:10003"; pause ;;
+            2)
+                conf_slowdns_var_edit SLOWDNS_DISPATCH_LISTEN "Listen" "127.0.0.1:20022"
+                if [[ "${SLOWDNS_DISPATCH_ENABLED:-0}" == "1" ]]; then
+                    _set_dispatch_env SLOWDNS_UPSTREAM "${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}"
+                    muat_env
+                    echo -e "${GREEN}Upstream tersinkron: ${SLOWDNS_UPSTREAM}${NC}"
+                fi
+                if _konfirmasi_dispatch_jika_aktif; then
+                    _konfirmasi_restart_slowdns
+                fi
+                pause
+                ;;
+            3) conf_slowdns_var_edit SLOWDNS_SSH_TARGET "SSH target" "127.0.0.1:22"; _konfirmasi_dispatch_jika_aktif; pause ;;
+            4) conf_slowdns_var_edit SLOWDNS_VMESS_TARGET "VMess target" "127.0.0.1:10001"; _konfirmasi_dispatch_jika_aktif; pause ;;
+            5) conf_slowdns_var_edit SLOWDNS_VLESS_TARGET "VLESS target" "127.0.0.1:10002"; _konfirmasi_dispatch_jika_aktif; pause ;;
+            6) conf_slowdns_var_edit SLOWDNS_TROJAN_TARGET "Trojan target" "127.0.0.1:10003"; _konfirmasi_dispatch_jika_aktif; pause ;;
             7)
                 if [[ "${SLOWDNS_DISPATCH_ENABLED:-0}" == "1" ]]; then
                     upstream="${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}"
@@ -3426,7 +3499,15 @@ conf_slowdns_dispatch_menu() {
                 _set_dispatch_env SLOWDNS_UPSTREAM "$upstream"
                 muat_env
                 echo -e "${GREEN}Upstream tersinkron: ${upstream}${NC}"
-                _konfirmasi_restart_slowdns
+                if [[ "${SLOWDNS_DISPATCH_ENABLED:-0}" == "1" ]]; then
+                    if _konfirmasi_dispatch_service start; then
+                        _konfirmasi_restart_slowdns
+                    else
+                        echo -e "${YELLOW}Dispatcher belum aktif; slowdns.service tidak di-restart.${NC}"
+                    fi
+                else
+                    _konfirmasi_restart_slowdns
+                fi
                 pause
                 ;;
             0) return ;;
