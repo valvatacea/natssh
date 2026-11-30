@@ -170,6 +170,19 @@ EOF
 chmod 0600 "${ENV_FILE}"
 echo -e "${GREEN}slowdns.env berhasil ditulis.${NC}"
 
+# Generate key jika belum ada (install.sh membutuhkan server.key saat slowdns.env sudah ada)
+if [ ! -s "${BASE_DIR}/server.key" ]; then
+    echo -e "${YELLOW}Generating private key...${NC}"
+    "${SLOWDNS_BIN}" -gen-key -privkey-file "${BASE_DIR}/server.key" -pubkey-file "${BASE_DIR}/server.pub" >/dev/null 2>&1 || true
+    chmod 0600 "${BASE_DIR}/server.key" 2>/dev/null || true
+    chmod 0644 "${BASE_DIR}/server.pub" 2>/dev/null || true
+    if [ ! -s "${BASE_DIR}/server.key" ]; then
+        echo -e "${RED}Gagal generate private key.${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}Private key berhasil dibuat.${NC}"
+fi
+
 # Jalankan install.sh install
 echo ""
 echo -e "${YELLOW}Menjalankan install.sh install ...${NC}"
