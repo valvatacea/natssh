@@ -67,9 +67,9 @@ _rollback() {
 trap _rollback EXIT
 
 # Semua variabel dipertahankan; tidak ada yang dihapus.
-domain="${SLOWDNS_HOST:-${SLOWDNS_DOMAIN:-${DOMAIN:-}}}"
+domain="${SLOWDNS_HOST:-${DOMAIN:-}}"
 domain="$(echo "$domain" | xargs)"
-[ -n "$domain" ] || { echo -e "${RED}SLOWDNS_HOST / SLOWDNS_DOMAIN / DOMAIN wajib diisi.${NC}"; exit 1; }
+[ -n "$domain" ] || { echo -e "${RED}SLOWDNS_HOST / DOMAIN wajib diisi.${NC}"; exit 1; }
 
 ns="${SLOWDNS_NS:-}"
 read -p "SlowDNS NS (kosong = pakai nilai di .env): " ns_input
