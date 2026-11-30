@@ -67,9 +67,9 @@ _rollback() {
 trap _rollback EXIT
 
 # Semua variabel dipertahankan; tidak ada yang dihapus.
-domain="${SLOWDNS_DOMAIN:-${DOMAIN:-}}"
+domain="${SLOWDNS_HOST:-${SLOWDNS_DOMAIN:-${DOMAIN:-}}}"
 domain="$(echo "$domain" | xargs)"
-[ -n "$domain" ] || { echo -e "${RED}SLOWDNS_DOMAIN / DOMAIN wajib diisi.${NC}"; exit 1; }
+[ -n "$domain" ] || { echo -e "${RED}SLOWDNS_HOST / SLOWDNS_DOMAIN / DOMAIN wajib diisi.${NC}"; exit 1; }
 
 ns="${SLOWDNS_NS:-}"
 read -p "SlowDNS NS (kosong = pakai nilai di .env): " ns_input
@@ -113,7 +113,7 @@ printf '%s\n%s\n%s\n%s\n' "$listen_ip" "53" "$ns" "$upstream" | bash "$INSTALL_D
 [ -s "$INSTALL_DIR/server.pub" ] || { echo -e "${RED}server.pub tidak dibuat.${NC}"; exit 1; }
 pubkey="$(tr -d '[:space:]' < "$INSTALL_DIR/server.pub")"
 
-env_set "SLOWDNS_DOMAIN" "$domain"
+env_set "SLOWDNS_HOST" "$domain"
 env_set "SLOWDNS_NS" "$ns"
 env_set "SLOWDNS_UPSTREAM" "$upstream"
 env_set "SLOWDNS_RECORD_TYPE" "$record_type"
