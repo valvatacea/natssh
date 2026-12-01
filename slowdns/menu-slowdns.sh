@@ -161,7 +161,7 @@ edit_konfigurasi() {
             5) edit_var "SLOWDNS_DIRECT_IPV4" "Direct IP (NOTRACK)" "${SLOWDNS_DIRECT_IPV4:-}" "IP VPS untuk aturan NOTRACK iptables. Jangan isi 127.0.0.1. Contoh: 172.31.40.204" ;;
             6) edit_var "SLOWDNS_DIRECT_INTERFACE" "Direct Interface (NOTRACK)" "${SLOWDNS_DIRECT_INTERFACE:-}" "Nama interface jaringan VPS. Contoh: ens5, eth0, ens3" ;;
             7) edit_var "SLOWDNS_DIRECT_BINDINGS" "Direct Bindings (NOTRACK)" "${SLOWDNS_DIRECT_BINDINGS:-}" "IP tambahan untuk NOTRACK. Format: IP,interface. Kosongkan jika tidak perlu" ;;
-            8) edit_var "SLOWDNS_DISPATCH_ENABLED" "Dispatcher Enable" "${SLOWDNS_DISPATCH_ENABLED:-0}" "Aktifkan dispatcher? Isi 1 untuk ya, 0 untuk tidak" ;;
+            8) edit_var "SLOWDNS_DISPATCH_ENABLED" "Dispatcher Enable" "${SLOWDNS_DISPATCH_ENABLED:-0}" "Aktifkan dispatcher? Isi 1 untuk ya, 0 untuk tidak" "1" ;;
             9) edit_var "SLOWDNS_DISPATCH_LISTEN" "Dispatcher Listen" "${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}" "Alamat listen dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:20022" ;;
             10) edit_var "SLOWDNS_SSH_TARGET" "SSH Target" "${SLOWDNS_SSH_TARGET:-127.0.0.1:22}" "Target SSH untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:22" ;;
             11) edit_var "SLOWDNS_VMESS_TARGET" "VMess Target" "${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}" "Target VMess untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10001" ;;
@@ -174,16 +174,20 @@ edit_konfigurasi() {
 }
 
 edit_var() {
-    local key="$1" label="$2" cur="$3" desc="$4"
+    local key="$1" label="$2" cur="$3" desc="$4" allow_zero="$5"
     local baru
     echo ""
     echo -e "${label} saat ini: ${YELLOW}${cur}${NC}"
     if [ -n "${desc}" ]; then
         echo -e "${CYAN}Fungsi: ${desc}${NC}"
     fi
-    read -p "${label} baru (Enter = biarkan, 0 = batal): " baru
+    if [ "${allow_zero}" = "1" ]; then
+        read -p "${label} baru (Enter = biarkan, 0 = nilai nol, x = batal): " baru
+    else
+        read -p "${label} baru (Enter = biarkan, 0 = batal): " baru
+    fi
     baru="$(echo "${baru}" | xargs)"
-    [ "${baru}" = "0" ] && return
+    [ "${baru}" = "0" ] && [ "${allow_zero}" != "1" ] && return
     [ -z "${baru}" ] && return
 
     if grep -q "^${key}=" "${ENV_FILE}" 2>/dev/null; then
