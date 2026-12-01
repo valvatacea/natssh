@@ -140,9 +140,6 @@ edit_konfigurasi() {
         echo "  2. Edit Upstream SSH (SLOWDNS_UPSTREAM_ADDR)"
         echo "  3. Edit Record Type (SLOWDNS_EXTRA_ARGS)"
         echo "  4. Edit Listener IP (SLOWDNS_UDP_ADDR)"
-        echo " 11. Edit Direct IP (SLOWDNS_DIRECT_IPV4)"
-        echo " 12. Edit Direct Interface (SLOWDNS_DIRECT_INTERFACE)"
-        echo " 13. Edit Direct Bindings (SLOWDNS_DIRECT_BINDINGS)"
         echo ""
         echo -e "${CYAN}-- Variabel Tambahan (Dispatcher) --${NC}"
         echo "  5. Edit Dispatcher Enable (SLOWDNS_DISPATCH_ENABLED)"
@@ -151,6 +148,11 @@ edit_konfigurasi() {
         echo "  8. Edit Target VMess (SLOWDNS_VMESS_TARGET)"
         echo "  9. Edit Target VLESS (SLOWDNS_VLESS_TARGET)"
         echo " 10. Edit Target Trojan (SLOWDNS_TROJAN_TARGET)"
+        echo ""
+        echo -e "${CYAN}-- Variabel NOTRACK (Tambahan) --${NC}"
+        echo " 11. Edit Direct IP (SLOWDNS_DIRECT_IPV4)"
+        echo " 12. Edit Direct Interface (SLOWDNS_DIRECT_INTERFACE)"
+        echo " 13. Edit Direct Bindings (SLOWDNS_DIRECT_BINDINGS)"
         echo -e "${CYAN} 0. Kembali${NC}"
         read -p "Pilih (0-13): " p || return
         case $p in
