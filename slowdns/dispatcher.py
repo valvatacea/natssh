@@ -139,6 +139,8 @@ async def handle(client, addr, cfg):
         if not head:
             return
         proto = classify(head)
+        if proto == "unknown":
+            print(f"DEBUG unknown head ({len(head)} bytes): {head[:64].hex()}", flush=True)
         if proto not in PROTO_KEY:
             write_log(proto, backend, src)
             return
