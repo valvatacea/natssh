@@ -163,7 +163,7 @@ edit_konfigurasi() {
         echo " 7. Direct Bindings (SLOWDNS_DIRECT_BINDINGS)"
         echo ""
         echo -e "${CYAN}-- Variabel Tambahan (Dispatcher) --${NC}"
-        echo " 8. Dispatcher Enable (SLOWDNS_DISPATCH_ENABLED)"
+
         echo " 9. Dispatcher Listen (SLOWDNS_DISPATCH_LISTEN)"
         echo "10. SSH Target (SLOWDNS_SSH_TARGET)"
         echo "11. VMess Target (SLOWDNS_VMESS_TARGET)"
@@ -179,7 +179,7 @@ edit_konfigurasi() {
             5) edit_var "SLOWDNS_DIRECT_IPV4" "Direct IP (NOTRACK)" "${SLOWDNS_DIRECT_IPV4:-}" "IP VPS untuk aturan NOTRACK iptables. Jangan isi 127.0.0.1. Contoh: 172.31.40.204" ;;
             6) edit_var "SLOWDNS_DIRECT_INTERFACE" "Direct Interface (NOTRACK)" "${SLOWDNS_DIRECT_INTERFACE:-}" "Nama interface jaringan VPS. Contoh: ens5, eth0, ens3" ;;
             7) edit_var "SLOWDNS_DIRECT_BINDINGS" "Direct Bindings (NOTRACK)" "${SLOWDNS_DIRECT_BINDINGS:-}" "IP tambahan untuk NOTRACK. Format: IP,interface. Kosongkan jika tidak perlu" ;;
-            8) edit_var "SLOWDNS_DISPATCH_ENABLED" "Dispatcher Enable" "${SLOWDNS_DISPATCH_ENABLED:-0}" "Aktifkan dispatcher? Isi 1 untuk ya, 0 untuk tidak" "1" ;;
+
             9) edit_var "SLOWDNS_DISPATCH_LISTEN" "Dispatcher Listen" "${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}" "Alamat listen dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:20022" ;;
             10) edit_var "SLOWDNS_SSH_TARGET" "SSH Target" "${SLOWDNS_SSH_TARGET:-127.0.0.1:22}" "Target SSH untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:22" ;;
             11) edit_var "SLOWDNS_VMESS_TARGET" "VMess Target" "${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}" "Target VMess untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10001" ;;
@@ -216,21 +216,7 @@ edit_var() {
     fi
     muat_env
     echo -e "${GREEN}${label} tersimpan: ${baru}${NC}"
-    # Jika mengubah SLOWDNS_DISPATCH_ENABLED, otomatis atur upstream dan restart kedua service
-    if [ "${key}" = "SLOWDNS_DISPATCH_ENABLED" ]; then
-        if [ "${baru}" = "1" ]; then
-            sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=127.0.0.1:20022|" "${ENV_FILE}"
-            echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR diatur ke 127.0.0.1:20022 (dispatcher)${NC}"
-        else
-            sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=127.0.0.1:22|" "${ENV_FILE}"
-            echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR dikembalikan ke 127.0.0.1:22 (SSH langsung)${NC}"
-        fi
-        muat_env
-        echo ""
-        echo -e "${YELLOW}Restart slowdns-dispatch dan slowdns...${NC}"
-        sudo systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
-        sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
-    elif [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_SSH_TARGET" ] || [ "${key}" = "SLOWDNS_VMESS_TARGET" ] || [ "${key}" = "SLOWDNS_VLESS_TARGET" ] || [ "${key}" = "SLOWDNS_TROJAN_TARGET" ]; then
+    if [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_SSH_TARGET" ] || [ "${key}" = "SLOWDNS_VMESS_TARGET" ] || [ "${key}" = "SLOWDNS_VLESS_TARGET" ] || [ "${key}" = "SLOWDNS_TROJAN_TARGET" ]; then
         read -p "Restart slowdns-dispatch sekarang? (y/N): " rst
         rst="$(echo "${rst}" | xargs)"
         if [[ "${rst}" =~ ^[Yy]$ ]]; then
