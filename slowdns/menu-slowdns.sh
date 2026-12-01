@@ -154,19 +154,19 @@ edit_konfigurasi() {
         echo -e "${CYAN} 0. Kembali${NC}"
         read -p "Pilih (0-13): " p || return
         case $p in
-            1) edit_var "SLOWDNS_DOMAIN" "SlowDNS Domain" "${SLOWDNS_DOMAIN:-}" ;;
-            2) edit_var "SLOWDNS_UPSTREAM_ADDR" "Upstream SSH" "${SLOWDNS_UPSTREAM_ADDR:-127.0.0.1:22}" ;;
+            1) edit_var "SLOWDNS_DOMAIN" "SlowDNS Domain" "${SLOWDNS_DOMAIN:-}" "Domain SlowDNS yang diakses klien. Contoh: ns4.kkkumanami.my.id" ;;
+            2) edit_var "SLOWDNS_UPSTREAM_ADDR" "Upstream SSH" "${SLOWDNS_UPSTREAM_ADDR:-127.0.0.1:22}" "Target upstream yang dialihkan SlowDNS. Format HOST:PORT. Contoh: 127.0.0.1:22 (SSH) atau 127.0.0.1:10001 (VMess)" ;;
             3) pilih_record_type ;;
-            4) edit_var "SLOWDNS_UDP_ADDR" "Listener IP" "${SLOWDNS_UDP_ADDR:-}" ;;
-            5) edit_var "SLOWDNS_DIRECT_IPV4" "Direct IP (NOTRACK)" "${SLOWDNS_DIRECT_IPV4:-}" ;;
-            6) edit_var "SLOWDNS_DIRECT_INTERFACE" "Direct Interface (NOTRACK)" "${SLOWDNS_DIRECT_INTERFACE:-}" ;;
-            7) edit_var "SLOWDNS_DIRECT_BINDINGS" "Direct Bindings (NOTRACK)" "${SLOWDNS_DIRECT_BINDINGS:-}" ;;
-            8) edit_var "SLOWDNS_DISPATCH_ENABLED" "Dispatcher Enable" "${SLOWDNS_DISPATCH_ENABLED:-0}" ;;
-            9) edit_var "SLOWDNS_DISPATCH_LISTEN" "Dispatcher Listen" "${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}" ;;
-            10) edit_var "SLOWDNS_SSH_TARGET" "SSH Target" "${SLOWDNS_SSH_TARGET:-127.0.0.1:22}" ;;
-            11) edit_var "SLOWDNS_VMESS_TARGET" "VMess Target" "${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}" ;;
-            12) edit_var "SLOWDNS_VLESS_TARGET" "VLESS Target" "${SLOWDNS_VLESS_TARGET:-127.0.0.1:10002}" ;;
-            13) edit_var "SLOWDNS_TROJAN_TARGET" "Trojan Target" "${SLOWDNS_TROJAN_TARGET:-127.0.0.1:10003}" ;;
+            4) edit_var "SLOWDNS_UDP_ADDR" "Listener IP" "${SLOWDNS_UDP_ADDR:-}" "Alamat listen SlowDNS UDP. Format IP:PORT. Contoh: 172.31.40.204:53" ;;
+            5) edit_var "SLOWDNS_DIRECT_IPV4" "Direct IP (NOTRACK)" "${SLOWDNS_DIRECT_IPV4:-}" "IP VPS untuk aturan NOTRACK iptables. Jangan isi 127.0.0.1. Contoh: 172.31.40.204" ;;
+            6) edit_var "SLOWDNS_DIRECT_INTERFACE" "Direct Interface (NOTRACK)" "${SLOWDNS_DIRECT_INTERFACE:-}" "Nama interface jaringan VPS. Contoh: ens5, eth0, ens3" ;;
+            7) edit_var "SLOWDNS_DIRECT_BINDINGS" "Direct Bindings (NOTRACK)" "${SLOWDNS_DIRECT_BINDINGS:-}" "IP tambahan untuk NOTRACK. Format: IP,interface. Kosongkan jika tidak perlu" ;;
+            8) edit_var "SLOWDNS_DISPATCH_ENABLED" "Dispatcher Enable" "${SLOWDNS_DISPATCH_ENABLED:-0}" "Aktifkan dispatcher? Isi 1 untuk ya, 0 untuk tidak" ;;
+            9) edit_var "SLOWDNS_DISPATCH_LISTEN" "Dispatcher Listen" "${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}" "Alamat listen dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:20022" ;;
+            10) edit_var "SLOWDNS_SSH_TARGET" "SSH Target" "${SLOWDNS_SSH_TARGET:-127.0.0.1:22}" "Target SSH untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:22" ;;
+            11) edit_var "SLOWDNS_VMESS_TARGET" "VMess Target" "${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}" "Target VMess untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10001" ;;
+            12) edit_var "SLOWDNS_VLESS_TARGET" "VLESS Target" "${SLOWDNS_VLESS_TARGET:-127.0.0.1:10002}" "Target VLESS untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10002" ;;
+            13) edit_var "SLOWDNS_TROJAN_TARGET" "Trojan Target" "${SLOWDNS_TROJAN_TARGET:-127.0.0.1:10003}" "Target Trojan untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10003" ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
         esac
@@ -174,10 +174,13 @@ edit_konfigurasi() {
 }
 
 edit_var() {
-    local key="$1" label="$2" cur="$3"
+    local key="$1" label="$2" cur="$3" desc="$4"
     local baru
     echo ""
     echo -e "${label} saat ini: ${YELLOW}${cur}${NC}"
+    if [ -n "${desc}" ]; then
+        echo -e "${CYAN}Fungsi: ${desc}${NC}"
+    fi
     read -p "${label} baru (Enter = biarkan, 0 = batal): " baru
     baru="$(echo "${baru}" | xargs)"
     [ "${baru}" = "0" ] && return
@@ -213,23 +216,26 @@ pilih_record_type() {
         garis
         echo -e "${YELLOW}   PILIH RECORD TYPE${NC}"
         garis
-        echo "  1. auto"
-        echo "  2. TXT"
-        echo "  3. NULL"
-        echo "  4. ST"
-        echo "  5. FT"
-        echo "  6. RX"
-        echo "  7. VX"
+        echo ""
+        echo -e "${CYAN}Fungsi: Menentukan tipe record DNS yang digunakan SlowDNS untuk komunikasi${NC}"
+        echo ""
+        echo "  1. auto   (coba otomatis tipe yang dapat terhubung)"
+        echo "  2. TXT    (record TXT DNS)"
+        echo "  3. NULL   (record NULL DNS)"
+        echo "  4. ST     (record ST DNS)"
+        echo "  5. FT     (record FT DNS)"
+        echo "  6. RX     (record RX DNS)"
+        echo "  7. VX     (record VX DNS)"
         echo "  0. Kembali"
         read -p "Pilih (0-7): " p || return
         case $p in
-            1) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type auto" ;;
-            2) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type TXT" ;;
-            3) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type NULL" ;;
-            4) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type ST" ;;
-            5) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type FT" ;;
-            6) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type RX" ;;
-            7) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type VX" ;;
+            1) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type auto" "Tipe record DNS untuk komunikasi SlowDNS" ;;
+            2) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type TXT" "Tipe record DNS untuk komunikasi SlowDNS" ;;
+            3) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type NULL" "Tipe record DNS untuk komunikasi SlowDNS" ;;
+            4) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type ST" "Tipe record DNS untuk komunikasi SlowDNS" ;;
+            5) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type FT" "Tipe record DNS untuk komunikasi SlowDNS" ;;
+            6) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type RX" "Tipe record DNS untuk komunikasi SlowDNS" ;;
+            7) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type VX" "Tipe record DNS untuk komunikasi SlowDNS" ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
         esac
@@ -298,7 +304,7 @@ info_notrack() {
     echo "- Dengan NOTRACK, paket UDP 53 SlowDNS tidak"
     echo "  dicatat, beban kernel lebih ringan."
     echo ""
-    echo -e "${CYAN}Variabel yang perlu diisi (menu 4 -> 11-13):${NC}"
+    echo -e "${CYAN}Variabel yang perlu diisi (menu 4 -> 5-7):${NC}"
     echo "- SLOWDNS_DIRECT_IPV4  : IP VPS (bukan 127.0.0.1)"
     echo "  contoh: 13.237.232.86 atau 172.31.40.204"
     echo "- SLOWDNS_DIRECT_INTERFACE : nama interface jaringan"
