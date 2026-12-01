@@ -197,7 +197,7 @@ edit_var() {
     fi
     muat_env
     echo -e "${GREEN}${label} tersimpan: ${baru}${NC}"
-    # Jika mengubah SLOWDNS_DISPATCH_ENABLED, otomatis atur upstream
+    # Jika mengubah SLOWDNS_DISPATCH_ENABLED, otomatis atur upstream dan restart kedua service
     if [ "${key}" = "SLOWDNS_DISPATCH_ENABLED" ]; then
         if [ "${baru}" = "1" ]; then
             sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=127.0.0.1:20022|" "${ENV_FILE}"
@@ -208,16 +208,9 @@ edit_var() {
         fi
         muat_env
         echo ""
-        read -p "Restart slowdns-dispatch sekarang? (y/N): " rst
-        rst="$(echo "${rst}" | xargs)"
-        if [[ "${rst}" =~ ^[Yy]$ ]]; then
-            systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
-        fi
-        read -p "Restart slowdns sekarang? (y/N): " rst
-        rst="$(echo "${rst}" | xargs)"
-        if [[ "${rst}" =~ ^[Yy]$ ]]; then
-            systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
-        fi
+        echo -e "${YELLOW}Restart slowdns-dispatch dan slowdns...${NC}"
+        systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
+        systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
     elif [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_SSH_TARGET" ] || [ "${key}" = "SLOWDNS_VMESS_TARGET" ] || [ "${key}" = "SLOWDNS_VLESS_TARGET" ] || [ "${key}" = "SLOWDNS_TROJAN_TARGET" ]; then
         read -p "Restart slowdns-dispatch sekarang? (y/N): " rst
         rst="$(echo "${rst}" | xargs)"
