@@ -102,6 +102,12 @@ read -p "Listener IP [${default_ip}]: " listen_input
 listen_input="$(echo "${listen_input}" | xargs)"
 [ -n "${listen_input}" ] && default_ip="${listen_input}"
 
+# Deteksi interface untuk NOTRACK (langsung dari listener IP)
+direct_interface="$(ip route get "${default_ip}" 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev") print $(i+1); exit}')"
+SLOWDNS_DIRECT_IPV4="${default_ip}"
+SLOWDNS_DIRECT_INTERFACE="${direct_interface}"
+echo -e "${CYAN}NOTRACK direct IP: ${SLOWDNS_DIRECT_IPV4}, interface: ${SLOWDNS_DIRECT_INTERFACE:-(kosong)}${NC}"
+
 # UDP Port
 read -p "UDP Port [53]: " port_input
 port_input="$(echo "${port_input}" | xargs)"
