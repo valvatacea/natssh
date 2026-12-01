@@ -158,15 +158,15 @@ edit_konfigurasi() {
             2) edit_var "SLOWDNS_UPSTREAM_ADDR" "Upstream SSH" "${SLOWDNS_UPSTREAM_ADDR:-127.0.0.1:22}" ;;
             3) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "${SLOWDNS_EXTRA_ARGS:--record-type auto}" ;;
             4) edit_var "SLOWDNS_UDP_ADDR" "Listener IP" "${SLOWDNS_UDP_ADDR:-}" ;;
-            5) edit_var "SLOWDNS_DIRECT_IPV4" "Direct IP (NOTRACK)" "${SLOWDNS_DIRECT_IPV4:-}" ;;
-            6) edit_var "SLOWDNS_DIRECT_INTERFACE" "Direct Interface (NOTRACK)" "${SLOWDNS_DIRECT_INTERFACE:-}" ;;
-            7) edit_var "SLOWDNS_DIRECT_BINDINGS" "Direct Bindings (NOTRACK)" "${SLOWDNS_DIRECT_BINDINGS:-}" ;;
-            8) edit_var "SLOWDNS_DISPATCH_ENABLED" "Dispatcher Enable" "${SLOWDNS_DISPATCH_ENABLED:-0}" ;;
-            9) edit_var "SLOWDNS_DISPATCH_LISTEN" "Dispatcher Listen" "${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}" ;;
-            10) edit_var "SLOWDNS_SSH_TARGET" "SSH Target" "${SLOWDNS_SSH_TARGET:-127.0.0.1:22}" ;;
-            11) edit_var "SLOWDNS_VMESS_TARGET" "VMess Target" "${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}" ;;
-            12) edit_var "SLOWDNS_VLESS_TARGET" "VLESS Target" "${SLOWDNS_VLESS_TARGET:-127.0.0.1:10002}" ;;
-            13) edit_var "SLOWDNS_TROJAN_TARGET" "Trojan Target" "${SLOWDNS_TROJAN_TARGET:-127.0.0.1:10003}" ;;
+            5) edit_var "SLOWDNS_DISPATCH_ENABLED" "Dispatcher Enable" "${SLOWDNS_DISPATCH_ENABLED:-0}" ;;
+            6) edit_var "SLOWDNS_DISPATCH_LISTEN" "Dispatcher Listen" "${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}" ;;
+            7) edit_var "SLOWDNS_SSH_TARGET" "SSH Target" "${SLOWDNS_SSH_TARGET:-127.0.0.1:22}" ;;
+            8) edit_var "SLOWDNS_VMESS_TARGET" "VMess Target" "${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}" ;;
+            9) edit_var "SLOWDNS_VLESS_TARGET" "VLESS Target" "${SLOWDNS_VLESS_TARGET:-127.0.0.1:10002}" ;;
+            10) edit_var "SLOWDNS_TROJAN_TARGET" "Trojan Target" "${SLOWDNS_TROJAN_TARGET:-127.0.0.1:10003}" ;;
+            11) edit_var "SLOWDNS_DIRECT_IPV4" "Direct IP (NOTRACK)" "${SLOWDNS_DIRECT_IPV4:-}" ;;
+            12) edit_var "SLOWDNS_DIRECT_INTERFACE" "Direct Interface (NOTRACK)" "${SLOWDNS_DIRECT_INTERFACE:-}" ;;
+            13) edit_var "SLOWDNS_DIRECT_BINDINGS" "Direct Bindings (NOTRACK)" "${SLOWDNS_DIRECT_BINDINGS:-}" ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
         esac
