@@ -145,8 +145,11 @@ edit_konfigurasi() {
         echo "  8. Edit Target VMess (SLOWDNS_VMESS_TARGET)"
         echo "  9. Edit Target VLESS (SLOWDNS_VLESS_TARGET)"
         echo " 10. Edit Target Trojan (SLOWDNS_TROJAN_TARGET)"
-        echo "  0. Kembali"
-        read -p "Pilih (0-10): " p || return
+        echo " 11. Edit Direct IP (SLOWDNS_DIRECT_IPV4)"
+        echo " 12. Edit Direct Interface (SLOWDNS_DIRECT_INTERFACE)"
+        echo " 13. Edit Direct Bindings (SLOWDNS_DIRECT_BINDINGS)"
+        echo -e "${CYAN} 0. Kembali${NC}"
+        read -p "Pilih (0-13): " p || return
         case $p in
             1) edit_var "SLOWDNS_DOMAIN" "SlowDNS Domain" "${SLOWDNS_DOMAIN:-}" ;;
             2) edit_var "SLOWDNS_UPSTREAM_ADDR" "Upstream SSH" "${SLOWDNS_UPSTREAM_ADDR:-127.0.0.1:22}" ;;
@@ -158,6 +161,9 @@ edit_konfigurasi() {
             8) edit_var "SLOWDNS_VMESS_TARGET" "VMess Target" "${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}" ;;
             9) edit_var "SLOWDNS_VLESS_TARGET" "VLESS Target" "${SLOWDNS_VLESS_TARGET:-127.0.0.1:10002}" ;;
             10) edit_var "SLOWDNS_TROJAN_TARGET" "Trojan Target" "${SLOWDNS_TROJAN_TARGET:-127.0.0.1:10003}" ;;
+            11) edit_var "SLOWDNS_DIRECT_IPV4" "Direct IP (NOTRACK)" "${SLOWDNS_DIRECT_IPV4:-}" ;;
+            12) edit_var "SLOWDNS_DIRECT_INTERFACE" "Direct Interface (NOTRACK)" "${SLOWDNS_DIRECT_INTERFACE:-}" ;;
+            13) edit_var "SLOWDNS_DIRECT_BINDINGS" "Direct Bindings (NOTRACK)" "${SLOWDNS_DIRECT_BINDINGS:-}" ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
         esac
@@ -181,15 +187,11 @@ edit_var() {
     fi
     muat_env
     echo -e "${GREEN}${label} tersimpan: ${baru}${NC}"
-    if [ "${key}" = "SLOWDNS_UPSTREAM_ADDR" ] || [ "${key}" = "SLOWDNS_DISPATCH_ENABLED" ] || [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ]; then
-        read -p "Restart service terkait sekarang? (y/N): " rst
+    if [ "${key}" = "SLOWDNS_UPSTREAM_ADDR" ] || [ "${key}" = "SLOWDNS_DISPATCH_ENABLED" ] || [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_DIRECT_IPV4" ] || [ "${key}" = "SLOWDNS_DIRECT_INTERFACE" ] || [ "${key}" = "SLOWDNS_DIRECT_BINDINGS" ]; then
+        read -p "Restart slowdns sekarang? (y/N): " rst
         rst="$(echo "${rst}" | xargs)"
         if [[ "${rst}" =~ ^[Yy]$ ]]; then
-            if [ "${key}" = "SLOWDNS_UPSTREAM_ADDR" ]; then
-                systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart.${NC}"
-            else
-                systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}dispatcher restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
-            fi
+            systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart.${NC}"
         fi
     fi
     pause
