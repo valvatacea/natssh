@@ -156,7 +156,7 @@ edit_konfigurasi() {
         case $p in
             1) edit_var "SLOWDNS_DOMAIN" "SlowDNS Domain" "${SLOWDNS_DOMAIN:-}" ;;
             2) edit_var "SLOWDNS_UPSTREAM_ADDR" "Upstream SSH" "${SLOWDNS_UPSTREAM_ADDR:-127.0.0.1:22}" ;;
-            3) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "${SLOWDNS_EXTRA_ARGS:--record-type auto}" ;;
+            3) pilih_record_type ;;
             4) edit_var "SLOWDNS_UDP_ADDR" "Listener IP" "${SLOWDNS_UDP_ADDR:-}" ;;
             5) edit_var "SLOWDNS_DIRECT_IPV4" "Direct IP (NOTRACK)" "${SLOWDNS_DIRECT_IPV4:-}" ;;
             6) edit_var "SLOWDNS_DIRECT_INTERFACE" "Direct Interface (NOTRACK)" "${SLOWDNS_DIRECT_INTERFACE:-}" ;;
@@ -204,6 +204,36 @@ edit_var() {
         fi
     fi
     pause
+}
+
+pilih_record_type() {
+    muat_env
+    while true; do
+        clear
+        garis
+        echo -e "${YELLOW}   PILIH RECORD TYPE${NC}"
+        garis
+        echo "  1. auto"
+        echo "  2. TXT"
+        echo "  3. NULL"
+        echo "  4. ST"
+        echo "  5. FT"
+        echo "  6. RX"
+        echo "  7. VX"
+        echo "  0. Kembali"
+        read -p "Pilih (0-7): " p || return
+        case $p in
+            1) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type auto" ;;
+            2) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type TXT" ;;
+            3) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type NULL" ;;
+            4) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type ST" ;;
+            5) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type FT" ;;
+            6) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type RX" ;;
+            7) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type VX" ;;
+            0) return ;;
+            *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
+        esac
+    done
 }
 
 lihat_public_key() {
