@@ -155,8 +155,6 @@ async def handle(client, addr, cfg):
         down_writer = asyncio.StreamWriter(transport, protocol, reader, loop)
 
         up_reader, up_writer = await asyncio.open_connection(host, port)
-        up_writer.write(head)
-        await up_writer.drain()
         write_log(proto, backend, src)
         await relay(reader, up_writer, up_reader, down_writer)
     except Exception:
