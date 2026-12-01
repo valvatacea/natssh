@@ -105,19 +105,27 @@ def peek_head(sock):
         sock.setblocking(False)
 
 
-async def pump(src, dst):
+async def pump(src, dst, direction="?"):
+    first = True
     while True:
         chunk = await src.read(65536)
         if not chunk:
             break
+        if first:
+            try:
+                with open("/root/natssh/slowdns/logs/dispatch_upstream.log", "ab") as lf:
+                    lf.write(f"{direction} first chunk ({len(chunk)} bytes): {chunk[:64].hex()}\n".encode())
+            except OSError:
+                pass
+            first = False
         dst.write(chunk)
         await dst.drain()
 
 
 async def relay(down_reader, up_writer, up_reader, down_writer):
     tasks = [
-        asyncio.create_task(pump(down_reader, up_writer)),
-        asyncio.create_task(pump(up_reader, down_writer)),
+        asyncio.create_task(pump(down_reader, up_writer, direction="client→upstream")),
+        asyncio.create_task(pump(up_reader, down_writer, direction="upstream→client")),
     ]
     try:
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
