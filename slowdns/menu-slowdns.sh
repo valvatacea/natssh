@@ -190,7 +190,13 @@ edit_var() {
     fi
     muat_env
     echo -e "${GREEN}${label} tersimpan: ${baru}${NC}"
-    if [ "${key}" = "SLOWDNS_UPSTREAM_ADDR" ] || [ "${key}" = "SLOWDNS_DISPATCH_ENABLED" ] || [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_DIRECT_IPV4" ] || [ "${key}" = "SLOWDNS_DIRECT_INTERFACE" ] || [ "${key}" = "SLOWDNS_DIRECT_BINDINGS" ]; then
+    if [ "${key}" = "SLOWDNS_DISPATCH_ENABLED" ] || [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_SSH_TARGET" ] || [ "${key}" = "SLOWDNS_VMESS_TARGET" ] || [ "${key}" = "SLOWDNS_VLESS_TARGET" ] || [ "${key}" = "SLOWDNS_TROJAN_TARGET" ]; then
+        read -p "Restart slowdns-dispatch sekarang? (y/N): " rst
+        rst="$(echo "${rst}" | xargs)"
+        if [[ "${rst}" =~ ^[Yy]$ ]]; then
+            systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
+        fi
+    else
         read -p "Restart slowdns sekarang? (y/N): " rst
         rst="$(echo "${rst}" | xargs)"
         if [[ "${rst}" =~ ^[Yy]$ ]]; then
