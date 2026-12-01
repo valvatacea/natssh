@@ -284,6 +284,38 @@ lihat_public_key() {
     pause
 }
 
+regenerate_public_key() {
+    clear
+    garis
+    echo -e "${YELLOW}   REGENERATE PUBLIC KEY SLOWDNS${NC}"
+    garis
+    echo ""
+    echo -e "${RED}Peringatan: Klien lama akan terputus dan harus memasukkan public key baru ke HTTP Custom.${NC}"
+    echo ""
+    read -p "Lanjutkan regenerate? (y/N): " konfirm
+    konfirm="$(echo "${konfirm}" | xargs)"
+    [[ ! "${konfirm}" =~ ^[Yy]$ ]] && { echo "Dibatalkan."; pause; return; }
+    echo ""
+    echo -e "${CYAN}Menghasilkan kunci baru...${NC}"
+    "${BASE_DIR}/slowdns" -gen-key -privkey-file "${BASE_DIR}/server.key" -pubkey-file "${BASE_DIR}/server.pub" >/dev/null 2>&1
+    RC=$?
+    if [ "${RC}" -ne 0 ] || [ ! -s "${BASE_DIR}/server.pub" ]; then
+        echo -e "${RED}Gagal generate public key.${NC}"
+        pause
+        return
+    fi
+    chmod 0600 "${BASE_DIR}/server.key" 2>/dev/null || true
+    chmod 0644 "${BASE_DIR}/server.pub" 2>/dev/null || true
+    echo -e "${GREEN}Public key baru berhasil dibuat.${NC}"
+    echo ""
+    echo "Public Key baru:"
+    cat "${BASE_DIR}/server.pub"
+    echo ""
+    echo -e "${CYAN}Restart slowdns.service agar kunci baru diterapkan...${NC}"
+    sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
+    pause
+}
+
 lihat_log() {
     while true; do
         clear
@@ -372,18 +404,20 @@ while true; do
     echo "  3. Kontrol slowdns-dispatch.service"
     echo "  4. Konfigurasi (slowdns.env)"
     echo "  5. Lihat Public Key"
-    echo "  6. Lihat Log"
-    echo "  7. Info NOTRACK"
+    echo "  6. Regenerate Public Key"
+    echo "  7. Lihat Log"
+    echo "  8. Info NOTRACK"
     echo -e "${CYAN} 0. Kembali${NC}"
-    read -p "Pilih (0-7): " p || exit 0
+    read -p "Pilih (0-8): " p || exit 0
     case $p in
         1) status_layanan ;;
         2) kontrol_slowdns ;;
         3) kontrol_dispatch ;;
         4) edit_konfigurasi ;;
         5) lihat_public_key ;;
-        6) lihat_log ;;
-        7) info_notrack ;;
+        6) regenerate_public_key ;;
+        7) lihat_log ;;
+        8) info_notrack ;;
         0) exit 0 ;;
         *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
     esac
