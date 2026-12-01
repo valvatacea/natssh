@@ -119,9 +119,27 @@ kontrol_dispatch() {
         echo "  0. Kembali"
         read -p "Pilih (0-3): " p || return
         case $p in
-            1) systemctl start "${DISPATCH_SERVICE}" && echo -e "${GREEN}dispatcher started.${NC}" || echo -e "${RED}Gagal start.${NC}"; pause ;;
-            2) systemctl stop "${DISPATCH_SERVICE}" && echo -e "${YELLOW}dispatcher stopped.${NC}" || echo -e "${RED}Gagal stop.${NC}"; pause ;;
-            3) systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}dispatcher restarted.${NC}" || echo -e "${RED}Gagal restart.${NC}"; pause ;;
+            1)
+                sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=127.0.0.1:20022|" "${ENV_FILE}"
+                muat_env
+                echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR diatur ke 127.0.0.1:20022 (dispatcher)${NC}"
+                systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
+                systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
+                pause
+                ;;
+            2)
+                sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=127.0.0.1:22|" "${ENV_FILE}"
+                muat_env
+                echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR dikembalikan ke 127.0.0.1:22 (SSH langsung)${NC}"
+                systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
+                systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
+                pause
+                ;;
+            3)
+                systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
+                systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
+                pause
+                ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
         esac
