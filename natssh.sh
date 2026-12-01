@@ -628,7 +628,7 @@ echo -e "\n[*] Membuat sertifikat SSL untuk ${root_domain} via acme.sh (DNS Chal
 export CF_Token="${CF_Token:-}"
 export CF_Key="${CF_Key:-}"
 export CF_Email="${CF_Email:-}"
-if "$HOME/.acme.sh/acme.sh" --issue --dns dns_cf -d "${root_domain}" -k ec-256 --server letsencrypt --home "$HOME/.acme.sh" --force; then
+if "$HOME/.acme.sh/acme.sh" --issue --dns dns_cf -d "${root_domain}" -d "*.${root_domain}" -k ec-256 --server letsencrypt --home "$HOME/.acme.sh" --force; then
     mkdir -p /etc/nginx/ssl
     "$HOME/.acme.sh/acme.sh" --install-cert -d "${root_domain}" --home "$HOME/.acme.sh" \
         --key-file /etc/nginx/ssl/natssh_key.pem \
