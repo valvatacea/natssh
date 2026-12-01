@@ -29,8 +29,7 @@ SLOWDNS_DIRECT_IPV4=""
 SLOWDNS_DIRECT_INTERFACE=""
 SLOWDNS_DIRECT_BINDINGS=""
 
-# Variabel dispatcher
-SLOWDNS_DISPATCH_ENABLED="0"
+
 SLOWDNS_DISPATCH_LISTEN="127.0.0.1:20022"
 SLOWDNS_SSH_TARGET="127.0.0.1:22"
 SLOWDNS_VMESS_TARGET="127.0.0.1:10001"
@@ -145,33 +144,7 @@ case "${rt_input}" in
 esac
 SLOWDNS_EXTRA_ARGS="-record-type ${rt_val}"
 
-# Dispatcher
-echo ""
-echo -e "${CYAN}--- Konfigurasi Dispatcher (SSH + Xray) ---${NC}"
-read -p "Aktifkan dispatcher? (y/N): " disp_input
-disp_input="$(echo "${disp_input}" | xargs)"
-if [[ "${disp_input}" =~ ^[Yy]$ ]]; then
-    SLOWDNS_DISPATCH_ENABLED="1"
-    read -p "Dispatcher Listen [127.0.0.1:20022]: " dl_input
-    dl_input="$(echo "${dl_input}" | xargs)"
-    [ -n "${dl_input}" ] && SLOWDNS_DISPATCH_LISTEN="${dl_input}"
 
-    read -p "SSH Target [127.0.0.1:22]: " ssh_input
-    ssh_input="$(echo "${ssh_input}" | xargs)"
-    [ -n "${ssh_input}" ] && SLOWDNS_SSH_TARGET="${ssh_input}"
-
-    read -p "VMess Target [127.0.0.1:10001]: " vm_input
-    vm_input="$(echo "${vm_input}" | xargs)"
-    [ -n "${vm_input}" ] && SLOWDNS_VMESS_TARGET="${vm_input}"
-
-    read -p "VLESS Target [127.0.0.1:10002]: " vl_input
-    vl_input="$(echo "${vl_input}" | xargs)"
-    [ -n "${vl_input}" ] && SLOWDNS_VLESS_TARGET="${vl_input}"
-
-    read -p "Trojan Target [127.0.0.1:10003]: " tr_input
-    tr_input="$(echo "${tr_input}" | xargs)"
-    [ -n "${tr_input}" ] && SLOWDNS_TROJAN_TARGET="${tr_input}"
-fi
 
 # Tulis slowdns.env
 echo ""
@@ -203,7 +176,7 @@ SLOWDNS_EXTRA_ARGS_VAL=$(clean_val "${SLOWDNS_EXTRA_ARGS}")
 SLOWDNS_DIRECT_IPV4_VAL=$(clean_val "${SLOWDNS_DIRECT_IPV4}")
 SLOWDNS_DIRECT_INTERFACE_VAL=$(clean_val "${SLOWDNS_DIRECT_INTERFACE}")
 SLOWDNS_DIRECT_BINDINGS_VAL=$(clean_val "${SLOWDNS_DIRECT_BINDINGS}")
-SLOWDNS_DISPATCH_ENABLED_VAL=$(clean_val "${SLOWDNS_DISPATCH_ENABLED}")
+
 SLOWDNS_DISPATCH_LISTEN_VAL=$(clean_val "${SLOWDNS_DISPATCH_LISTEN}")
 SLOWDNS_SSH_TARGET_VAL=$(clean_val "${SLOWDNS_SSH_TARGET}")
 SLOWDNS_VMESS_TARGET_VAL=$(clean_val "${SLOWDNS_VMESS_TARGET}")
@@ -223,8 +196,7 @@ SLOWDNS_DIRECT_IPV4=${SLOWDNS_DIRECT_IPV4_VAL}
 SLOWDNS_DIRECT_INTERFACE=${SLOWDNS_DIRECT_INTERFACE_VAL}
 SLOWDNS_DIRECT_BINDINGS=${SLOWDNS_DIRECT_BINDINGS_VAL}
 
-# Variabel dispatcher (dibaca oleh dispatcher.py lewat EnvironmentFile systemd):
-SLOWDNS_DISPATCH_ENABLED=${SLOWDNS_DISPATCH_ENABLED_VAL}
+
 SLOWDNS_DISPATCH_LISTEN=${SLOWDNS_DISPATCH_LISTEN_VAL}
 SLOWDNS_SSH_TARGET=${SLOWDNS_SSH_TARGET_VAL}
 SLOWDNS_VMESS_TARGET=${SLOWDNS_VMESS_TARGET_VAL}
@@ -264,14 +236,13 @@ echo ""
 echo -e "${YELLOW}Memasang slowdns-dispatch.service ...${NC}"
 DISPATCH_UNIT="/etc/systemd/system/slowdns-dispatch.service"
 
-if [ "${SLOWDNS_DISPATCH_ENABLED}" = "1" ]; then
-    # Jika service sudah ada, stop dulu sebelum reuse config
-    if [ -f "${DISPATCH_UNIT}" ]; then
-        echo -e "${YELLOW}Unit sudah ada. Stop sebelum reconfigure...${NC}"
-        systemctl stop slowdns-dispatch >/dev/null 2>&1 || true
-    fi
+# Jika service sudah ada, stop dulu sebelum reuse config
+if [ -f "${DISPATCH_UNIT}" ]; then
+    echo -e "${YELLOW}Unit sudah ada. Stop sebelum reconfigure...${NC}"
+    systemctl stop slowdns-dispatch >/dev/null 2>&1 || true
+fi
 
-    cat > "${DISPATCH_UNIT}" <<EOF
+cat > "${DISPATCH_UNIT}" <<EOF
 [Unit]
 Description=SlowDNS Dispatcher (SSH + Xray)
 After=network-online.target
@@ -290,18 +261,15 @@ LimitNOFILE=65535
 WantedBy=multi-user.target
 EOF
 
-    chmod 0644 "${DISPATCH_UNIT}"
-    systemctl daemon-reload
-    systemctl enable slowdns-dispatch >/dev/null 2>&1
-    systemctl start slowdns-dispatch >/dev/null 2>&1
-    DISPATCH_RC=$?
-    if [ "${DISPATCH_RC}" -ne 0 ]; then
-        echo -e "${RED}Gagal start slowdns-dispatch.service.${NC}"
-    else
-        echo -e "${GREEN}slowdns-dispatch.service aktif.${NC}"
-    fi
+chmod 0644 "${DISPATCH_UNIT}"
+systemctl daemon-reload
+systemctl enable slowdns-dispatch >/dev/null 2>&1
+systemctl start slowdns-dispatch >/dev/null 2>&1
+DISPATCH_RC=$?
+if [ "${DISPATCH_RC}" -ne 0 ]; then
+    echo -e "${RED}Gagal start slowdns-dispatch.service.${NC}"
 else
-    echo -e "${YELLOW}Dispatcher tidak diaktifkan. Unit tidak dipasang.${NC}"
+    echo -e "${GREEN}slowdns-dispatch.service aktif.${NC}"
 fi
 
 # Tampilkan public key
