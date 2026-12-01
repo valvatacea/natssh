@@ -164,13 +164,13 @@ edit_konfigurasi() {
         echo ""
         echo -e "${CYAN}-- Variabel Tambahan (Dispatcher) --${NC}"
 
-        echo " 9. Dispatcher Listen (SLOWDNS_DISPATCH_LISTEN)"
-        echo "10. SSH Target (SLOWDNS_SSH_TARGET)"
-        echo "11. VMess Target (SLOWDNS_VMESS_TARGET)"
-        echo "12. VLESS Target (SLOWDNS_VLESS_TARGET)"
-        echo "13. Trojan Target (SLOWDNS_TROJAN_TARGET)"
+        echo " 8. Dispatcher Listen (SLOWDNS_DISPATCH_LISTEN)"
+        echo " 9. SSH Target (SLOWDNS_SSH_TARGET)"
+        echo "10. VMess Target (SLOWDNS_VMESS_TARGET)"
+        echo "11. VLESS Target (SLOWDNS_VLESS_TARGET)"
+        echo "12. Trojan Target (SLOWDNS_TROJAN_TARGET)"
         echo -e "${CYAN} 0. Kembali${NC}"
-        read -p "Pilih (0-13): " p || return
+        read -p "Pilih (0-12): " p || return
         case $p in
             1) edit_var "SLOWDNS_DOMAIN" "SlowDNS Domain" "${SLOWDNS_DOMAIN:-}" "Domain SlowDNS yang diakses klien. Contoh: ns4.kkkumanami.my.id" ;;
             2) edit_var "SLOWDNS_UPSTREAM_ADDR" "Upstream SSH" "${SLOWDNS_UPSTREAM_ADDR:-127.0.0.1:22}" "Target upstream yang dialihkan SlowDNS. Format HOST:PORT. Contoh: 127.0.0.1:22 (SSH) atau 127.0.0.1:10001 (VMess)" ;;
@@ -180,11 +180,11 @@ edit_konfigurasi() {
             6) edit_var "SLOWDNS_DIRECT_INTERFACE" "Direct Interface (NOTRACK)" "${SLOWDNS_DIRECT_INTERFACE:-}" "Nama interface jaringan VPS. Contoh: ens5, eth0, ens3" ;;
             7) edit_var "SLOWDNS_DIRECT_BINDINGS" "Direct Bindings (NOTRACK)" "${SLOWDNS_DIRECT_BINDINGS:-}" "IP tambahan untuk NOTRACK. Format: IP,interface. Kosongkan jika tidak perlu" ;;
 
-            9) edit_var "SLOWDNS_DISPATCH_LISTEN" "Dispatcher Listen" "${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}" "Alamat listen dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:20022" ;;
-            10) edit_var "SLOWDNS_SSH_TARGET" "SSH Target" "${SLOWDNS_SSH_TARGET:-127.0.0.1:22}" "Target SSH untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:22" ;;
-            11) edit_var "SLOWDNS_VMESS_TARGET" "VMess Target" "${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}" "Target VMess untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10001" ;;
-            12) edit_var "SLOWDNS_VLESS_TARGET" "VLESS Target" "${SLOWDNS_VLESS_TARGET:-127.0.0.1:10002}" "Target VLESS untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10002" ;;
-            13) edit_var "SLOWDNS_TROJAN_TARGET" "Trojan Target" "${SLOWDNS_TROJAN_TARGET:-127.0.0.1:10003}" "Target Trojan untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10003" ;;
+            8) edit_var "SLOWDNS_DISPATCH_LISTEN" "Dispatcher Listen" "${SLOWDNS_DISPATCH_LISTEN:-127.0.0.1:20022}" "Alamat listen dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:20022" ;;
+            9) edit_var "SLOWDNS_SSH_TARGET" "SSH Target" "${SLOWDNS_SSH_TARGET:-127.0.0.1:22}" "Target SSH untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:22" ;;
+            10) edit_var "SLOWDNS_VMESS_TARGET" "VMess Target" "${SLOWDNS_VMESS_TARGET:-127.0.0.1:10001}" "Target VMess untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10001" ;;
+            11) edit_var "SLOWDNS_VLESS_TARGET" "VLESS Target" "${SLOWDNS_VLESS_TARGET:-127.0.0.1:10002}" "Target VLESS untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10002" ;;
+            12) edit_var "SLOWDNS_TROJAN_TARGET" "Trojan Target" "${SLOWDNS_TROJAN_TARGET:-127.0.0.1:10003}" "Target Trojan untuk dispatcher. Format HOST:PORT. Contoh: 127.0.0.1:10003" ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
         esac
