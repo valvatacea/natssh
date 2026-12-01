@@ -192,7 +192,8 @@ edit_konfigurasi() {
 }
 
 edit_var() {
-    local key="$1" label="$2" cur="$3" desc="$4" allow_zero="$5"
+    local key="$1" label="$2" cur="$3" desc="$4"
+    local allow_zero="${5:-}"
     local baru
     echo ""
     echo -e "${label} saat ini: ${YELLOW}${cur}${NC}"
