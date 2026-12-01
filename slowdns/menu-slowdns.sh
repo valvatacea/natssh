@@ -58,6 +58,10 @@ status_layanan() {
     echo -e "  Domain : ${YELLOW}${SLOWDNS_DOMAIN:-belum diatur}${NC}"
     echo -e "  UDP    : ${YELLOW}${SLOWDNS_UDP_ADDR:-belum diatur}${NC}"
     echo -e "  Upstream: ${YELLOW}${SLOWDNS_UPSTREAM_ADDR:-belum diatur}${NC}"
+    echo -e "  Record Type: ${YELLOW}${SLOWDNS_EXTRA_ARGS:-belum diatur}${NC}"
+    echo -e "  Direct IP (NOTRACK): ${YELLOW}${SLOWDNS_DIRECT_IPV4:-belum diatur}${NC}"
+    echo -e "  Direct Interface (NOTRACK): ${YELLOW}${SLOWDNS_DIRECT_INTERFACE:-belum diatur}${NC}"
+    echo -e "  Direct Bindings (NOTRACK): ${YELLOW}${SLOWDNS_DIRECT_BINDINGS:-(kosong)}${NC}"
 
     echo ""
     echo -e "${CYAN}slowdns-dispatch.service:${NC}"
