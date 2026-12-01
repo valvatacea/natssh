@@ -135,6 +135,7 @@ edit_konfigurasi() {
         garis
         echo -e "${YELLOW}   EDIT KONFIGURASI slowdns.env${NC}"
         garis
+        echo -e "${CYAN}-- Variabel Bawaan --${NC}"
         echo "  1. Edit SlowDNS Domain (SLOWDNS_DOMAIN)"
         echo "  2. Edit Upstream SSH (SLOWDNS_UPSTREAM_ADDR)"
         echo "  3. Edit Record Type (SLOWDNS_EXTRA_ARGS)"
@@ -145,6 +146,8 @@ edit_konfigurasi() {
         echo "  8. Edit Target VMess (SLOWDNS_VMESS_TARGET)"
         echo "  9. Edit Target VLESS (SLOWDNS_VLESS_TARGET)"
         echo " 10. Edit Target Trojan (SLOWDNS_TROJAN_TARGET)"
+        echo ""
+        echo -e "${CYAN}-- Variabel NOTRACK (Tambahan) --${NC}"
         echo " 11. Edit Direct IP (SLOWDNS_DIRECT_IPV4)"
         echo " 12. Edit Direct Interface (SLOWDNS_DIRECT_INTERFACE)"
         echo " 13. Edit Direct Bindings (SLOWDNS_DIRECT_BINDINGS)"
