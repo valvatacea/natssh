@@ -197,6 +197,17 @@ edit_var() {
     fi
     muat_env
     echo -e "${GREEN}${label} tersimpan: ${baru}${NC}"
+    # Jika mengubah SLOWDNS_DISPATCH_ENABLED, otomatis atur upstream
+    if [ "${key}" = "SLOWDNS_DISPATCH_ENABLED" ]; then
+        if [ "${baru}" = "1" ]; then
+            sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=127.0.0.1:20022|" "${ENV_FILE}"
+            echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR diatur ke 127.0.0.1:20022 (dispatcher)${NC}"
+        else
+            sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=127.0.0.1:22|" "${ENV_FILE}"
+            echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR dikembalikan ke 127.0.0.1:22 (SSH langsung)${NC}"
+        fi
+        muat_env
+    fi
     if [ "${key}" = "SLOWDNS_DISPATCH_ENABLED" ] || [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_SSH_TARGET" ] || [ "${key}" = "SLOWDNS_VMESS_TARGET" ] || [ "${key}" = "SLOWDNS_VLESS_TARGET" ] || [ "${key}" = "SLOWDNS_TROJAN_TARGET" ]; then
         read -p "Restart slowdns-dispatch sekarang? (y/N): " rst
         rst="$(echo "${rst}" | xargs)"
