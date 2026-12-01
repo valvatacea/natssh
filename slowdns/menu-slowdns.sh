@@ -207,8 +207,18 @@ edit_var() {
             echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR dikembalikan ke 127.0.0.1:22 (SSH langsung)${NC}"
         fi
         muat_env
-    fi
-    if [ "${key}" = "SLOWDNS_DISPATCH_ENABLED" ] || [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_SSH_TARGET" ] || [ "${key}" = "SLOWDNS_VMESS_TARGET" ] || [ "${key}" = "SLOWDNS_VLESS_TARGET" ] || [ "${key}" = "SLOWDNS_TROJAN_TARGET" ]; then
+        echo ""
+        read -p "Restart slowdns-dispatch sekarang? (y/N): " rst
+        rst="$(echo "${rst}" | xargs)"
+        if [[ "${rst}" =~ ^[Yy]$ ]]; then
+            systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
+        fi
+        read -p "Restart slowdns sekarang? (y/N): " rst
+        rst="$(echo "${rst}" | xargs)"
+        if [[ "${rst}" =~ ^[Yy]$ ]]; then
+            systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
+        fi
+    elif [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_SSH_TARGET" ] || [ "${key}" = "SLOWDNS_VMESS_TARGET" ] || [ "${key}" = "SLOWDNS_VLESS_TARGET" ] || [ "${key}" = "SLOWDNS_TROJAN_TARGET" ]; then
         read -p "Restart slowdns-dispatch sekarang? (y/N): " rst
         rst="$(echo "${rst}" | xargs)"
         if [[ "${rst}" =~ ^[Yy]$ ]]; then
