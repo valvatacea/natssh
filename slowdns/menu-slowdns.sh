@@ -240,6 +240,43 @@ lihat_log() {
     done
 }
 
+info_notrack() {
+    clear
+    garis
+    echo -e "${YELLOW}   INFO NOTRACK (SlowDNS)${NC}"
+    garis
+    echo ""
+    echo -e "${CYAN}Apa itu NOTRACK?${NC}"
+    echo "NOTRACK adalah aturan iptables di tabel 'raw'"
+    echo "yang memberitahu kernel: jangan catat koneksi"
+    echo "SlowDNS (UDP 53) ke dalam connection tracking."
+    echo ""
+    echo -e "${CYAN}Mengapa dibutuhkan?${NC}"
+    echo "- Setiap paket DNS yang masuk/keluar biasanya"
+    echo "  membuat entri conntrack. Banyak klien SlowDNS"
+    echo "  bisa membuat tabel conntrack penuh dan"
+    echo "  koneksi menjadi lambat atau putus (bengong)."
+    echo "- Dengan NOTRACK, paket UDP 53 SlowDNS tidak"
+    echo "  dicatat, beban kernel lebih ringan."
+    echo ""
+    echo -e "${CYAN}Variabel yang perlu diisi (menu 4 -> 11-13):${NC}"
+    echo "- SLOWDNS_DIRECT_IPV4  : IP VPS (bukan 127.0.0.1)"
+    echo "  contoh: 13.237.232.86 atau 172.31.40.204"
+    echo "- SLOWDNS_DIRECT_INTERFACE : nama interface jaringan"
+    echo "  contoh: ens5, eth0, ens3"
+    echo "- SLOWDNS_DIRECT_BINDINGS : IP tambahan untuk NOTRACK"
+    echo "  format: 'IP,interface IP2,interface2' (kosongkan jika tidak perlu)"
+    echo ""
+    echo -e "${CYAN}Cara kerja:${NC}"
+    echo "Saat slowdns.service start, aturan iptables raw"
+    echo "dipasang otomatis lewat ExecStartPre. Saat stop,"
+    echo "aturan dihapus lewat ExecStopPost."
+    echo ""
+    echo -e "${CYAN}Peringatan:${NC}"
+    echo "Jangan isi 127.0.0.1 atau 0.0.0.0 — NOTRACK"
+    echo "butuh IP VPS yang sebenarnya (non-loopback)."
+    pause
+}
 
 while true; do
     muat_env
@@ -264,8 +301,9 @@ while true; do
     echo "  4. Edit Konfigurasi (slowdns.env)"
     echo "  5. Lihat Public Key"
     echo "  6. Lihat Log"
-    echo "  0. Kembali"
-    read -p "Pilih (0-6): " p || exit 0
+    echo "  7. Info NOTRACK"
+    echo -e "${CYAN} 0. Kembali${NC}"
+    read -p "Pilih (0-7): " p || exit 0
     case $p in
         1) status_layanan ;;
         2) kontrol_slowdns ;;
@@ -273,6 +311,7 @@ while true; do
         4) edit_konfigurasi ;;
         5) lihat_public_key ;;
         6) lihat_log ;;
+        7) info_notrack ;;
         0) exit 0 ;;
         *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
     esac
