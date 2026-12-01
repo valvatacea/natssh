@@ -135,13 +135,12 @@ kontrol_dispatch() {
                 sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=127.0.0.1:22|" "${ENV_FILE}"
                 muat_env
                 echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR dikembalikan ke 127.0.0.1:22 (SSH langsung)${NC}"
-                sudo systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
-                sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
+                sudo systemctl stop "${DISPATCH_SERVICE}" && echo -e "${YELLOW}slowdns-dispatch stopped.${NC}" || echo -e "${RED}Gagal stop dispatcher.${NC}"
+                sudo systemctl stop "${SERVICE}" && echo -e "${YELLOW}slowdns stopped.${NC}" || echo -e "${RED}Gagal stop slowdns.${NC}"
                 pause
                 ;;
             3)
                 sudo systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
-                sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
                 pause
                 ;;
             0) return ;;
