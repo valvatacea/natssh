@@ -205,8 +205,8 @@ edit_var() {
         read -p "${label} baru (Enter = biarkan, 0 = batal): " baru
     fi
     baru="$(echo "${baru}" | xargs)"
-    [ "${baru}" = "0" ] && [ "${allow_zero}" != "1" ] && return
-    [ -z "${baru}" ] && return
+    [ "${baru}" = "0" ] && [ "${allow_zero}" != "1" ] && { pause; return; }
+    [ -z "${baru}" ] && { pause; return; }
 
     if grep -q "^${key}=" "${ENV_FILE}" 2>/dev/null; then
         sudo sed -i "s|^${key}=.*|${key}=${baru}|" "${ENV_FILE}"
