@@ -139,8 +139,6 @@ async def handle(client, addr, cfg):
         if not head:
             return
         proto = classify(head)
-        if proto == "unknown":
-            proto = "vmess"
         if proto not in PROTO_KEY:
             write_log(proto, backend, src)
             return
