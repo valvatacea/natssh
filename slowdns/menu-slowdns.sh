@@ -197,20 +197,25 @@ edit_konfigurasi() {
 edit_var() {
     local key="$1" label="$2" cur="$3" desc="$4"
     local allow_zero="${5:-}"
+    local preset="${6:-}"
     local baru
     echo ""
     echo -e "${label} saat ini: ${YELLOW}${cur}${NC}"
     if [ -n "${desc}" ]; then
         echo -e "${CYAN}Fungsi: ${desc}${NC}"
     fi
-    if [ "${allow_zero}" = "1" ]; then
-        read -p "${label} baru (Enter = biarkan, 0 = nilai nol, x = batal): " baru
+    if [ -n "${preset}" ]; then
+        baru="${preset}"
     else
-        read -p "${label} baru (Enter = biarkan, 0 = batal): " baru
+        if [ "${allow_zero}" = "1" ]; then
+            read -p "${label} baru (Enter = biarkan, 0 = nilai nol, x = batal): " baru
+        else
+            read -p "${label} baru (Enter = biarkan, 0 = batal): " baru
+        fi
+        baru="$(echo "${baru}" | xargs)"
+        [ "${baru}" = "0" ] && [ "${allow_zero}" != "1" ] && { pause; return; }
+        [ -z "${baru}" ] && { pause; return; }
     fi
-    baru="$(echo "${baru}" | xargs)"
-    [ "${baru}" = "0" ] && [ "${allow_zero}" != "1" ] && { pause; return; }
-    [ -z "${baru}" ] && { pause; return; }
 
     if grep -q "^${key}=" "${ENV_FILE}" 2>/dev/null; then
         sudo sed -i "s|^${key}=.*|${key}=${baru}|" "${ENV_FILE}"
@@ -255,13 +260,13 @@ pilih_record_type() {
         echo "  0. Kembali"
         read -p "Pilih (0-7): " p || return
         case $p in
-            1) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type auto" "Tipe record DNS untuk komunikasi SlowDNS" ;;
-            2) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type TXT" "Tipe record DNS untuk komunikasi SlowDNS" ;;
-            3) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type NULL" "Tipe record DNS untuk komunikasi SlowDNS" ;;
-            4) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type ST" "Tipe record DNS untuk komunikasi SlowDNS" ;;
-            5) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type FT" "Tipe record DNS untuk komunikasi SlowDNS" ;;
-            6) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type RX" "Tipe record DNS untuk komunikasi SlowDNS" ;;
-            7) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "-record-type VX" "Tipe record DNS untuk komunikasi SlowDNS" ;;
+            1) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "${SLOWDNS_EXTRA_ARGS:-}" "Tipe record DNS untuk komunikasi SlowDNS" "" "-record-type auto" ;;
+            2) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "${SLOWDNS_EXTRA_ARGS:-}" "Tipe record DNS untuk komunikasi SlowDNS" "" "-record-type TXT" ;;
+            3) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "${SLOWDNS_EXTRA_ARGS:-}" "Tipe record DNS untuk komunikasi SlowDNS" "" "-record-type NULL" ;;
+            4) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "${SLOWDNS_EXTRA_ARGS:-}" "Tipe record DNS untuk komunikasi SlowDNS" "" "-record-type ST" ;;
+            5) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "${SLOWDNS_EXTRA_ARGS:-}" "Tipe record DNS untuk komunikasi SlowDNS" "" "-record-type FT" ;;
+            6) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "${SLOWDNS_EXTRA_ARGS:-}" "Tipe record DNS untuk komunikasi SlowDNS" "" "-record-type RX" ;;
+            7) edit_var "SLOWDNS_EXTRA_ARGS" "Record Type" "${SLOWDNS_EXTRA_ARGS:-}" "Tipe record DNS untuk komunikasi SlowDNS" "" "-record-type VX" ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
         esac
