@@ -16,7 +16,7 @@ ENV_PATH = BASE_DIR / "slowdns.env"
 LOG_PATH = BASE_DIR / "logs" / "slowdns_dispatch.jsonl"
 
 PEEK_SIZE = 64
-PEEK_TIMEOUT = 2.0
+PEEK_TIMEOUT = 10.0
 
 DEFAULTS = {
     "SLOWDNS_DISPATCH_LISTEN": "127.0.0.1:20022",
@@ -64,15 +64,16 @@ def classify(head):
         return "ssh"
     if len(head) >= 17 and head[0] == 0x01:
         return "vmess"
-    if len(head) >= 17 and head[0] == 0x00:
-        return "vless"
-    if len(head) >= 58 and head[56:58] == b"\r\n":
+
+    crlf = head.find(b"\r\n")
+    if crlf != -1 and 1 <= crlf <= 56:
         try:
-            head[:56].decode("ascii")
-            int(head[:56], 16)
+            head[:crlf].decode("ascii")
             return "trojan"
-        except (UnicodeDecodeError, ValueError):
+        except UnicodeDecodeError:
             pass
+    # TLS detected but protocol inside encrypted payload; dispatcher cannot peek further.
+    # Manual backend mapping required if using TLS with VMess/VLESS/Trojan (e.g. fixed port per protocol).
     if len(head) >= 2 and head[0] == 0x16 and head[1] == 0x03:
         return "tls"
     return "unknown"
