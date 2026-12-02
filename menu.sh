@@ -329,7 +329,7 @@ pilih_akun() {
         u=${users[$i]}
         exp=$(chage -l "$u" | grep "Account expires" | awk -F": " '{print $2}')
         status=$(passwd -S "$u" | awk '{print $2}')
-        st=""; [ "$status" == "L" ] && st=" ${RED}[LOCKED]${NC}"
+        st=""; [[ "$status" == L* ]] && st=" ${RED}[LOCKED]${NC}"
         echo -e "$((i+1)). ${CYAN}$u${NC} | Exp: ${YELLOW}$exp${NC}$st"
     done
     read -p "$1 (nomor / username, 0 = batal): " pilih
