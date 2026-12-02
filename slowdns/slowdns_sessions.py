@@ -163,10 +163,11 @@ def socket_bytes(procs):
                 try:
                     local = p[1]
                     remote = p[2]
-                    # inode biasanya index 11; coba 10 lalu 9 sebagai fallback
+                    # Inode: scan field dari index 9, ambil angka pertama > 10000
+                    # (hindari uid=0, timeout=0, refcount=1, dst yang kecil)
                     inode = None
-                    for idx in (11, 10, 9):
-                        if idx < len(p) and p[idx].isdigit():
+                    for idx in range(9, len(p)):
+                        if p[idx].isdigit() and int(p[idx]) > 10000:
                             inode = p[idx]
                             break
                     if not inode:
