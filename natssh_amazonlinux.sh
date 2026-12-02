@@ -3,6 +3,26 @@
 # Repo: https://github.com/valvatacea/natssh.git
 # Path dinamis: $(pwd) = direktori tempat installer dijalankan
 
+# ============================================================================
+# PERMISSION ROOT (wajib pada Amazon Linux / casavaxing)
+# /root bawaan mode 750 (hanya root & group root yang bisa masuk).
+# Skrip ini dieksekusi oleh user non-root (ec2-user) saat dipakai via menu
+# atau cron tanpa sudo. Tanpa traverse permission pada /root/, semua path
+# di bawah /root/natssh/ akan gagal diakses diam-diam (Permission denied).
+# Oleh karena itu: /root diubah ke 711 (boleh lewat, tidak boleh isi folder),
+# sementara /root/natssh dan isinya dibuka ke 755/644 agar bisa dibaca dieksekusi
+# oleh user non-root. Ini tidak membuka isi /root untuk umum — hanya memberi
+# jalan lolos ke direktori natssh yang sengaja diletakkan di sini.
+# ============================================================================
+chmod 711 /root 2>/dev/null || true
+chmod 755 "$DIR" 2>/dev/null || true
+chmod 755 "$DIR/slowdns" 2>/dev/null || true
+chmod 755 "$DIR/slowdns/logs" 2>/dev/null || true
+chmod 644 "$DIR"/*.py 2>/dev/null || true
+chmod 644 "$DIR"/*.jsonl 2>/dev/null || true
+chmod 644 "$DIR/slowdns"/*.py 2>/dev/null || true
+chmod 644 "$DIR/slowdns"/*.jsonl 2>/dev/null || true
+
 RED='\u001b[0;31m'
 GREEN='\u001b[0;32m'
 YELLOW='\u001b[0;33m'
