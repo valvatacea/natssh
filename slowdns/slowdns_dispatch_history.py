@@ -4,7 +4,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-LOG = Path(__file__).resolve().parent / "logs" / "slowdns_dispatch.jsonl"
+LOG = Path(__file__).resolve().parent / "slowdns" / "logs" / "slowdns_dispatch.jsonl"
 LIMIT = 10
 XRAY = ("vmess", "vless", "trojan")
 

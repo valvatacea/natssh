@@ -114,6 +114,15 @@ async def pump(src, dst):
         await dst.drain()
 
 
+async def _safe_wait_closed(writer):
+    if writer is None:
+        return
+    try:
+        await writer.wait_closed()
+    except (KeyError, OSError, RuntimeError):
+        pass
+
+
 async def relay(down_reader, up_writer, up_reader, down_writer):
     tasks = [
         asyncio.create_task(pump(down_reader, up_writer)),
@@ -123,7 +132,8 @@ async def relay(down_reader, up_writer, up_reader, down_writer):
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     finally:
         for task in tasks:
-            task.cancel()
+            if not task.done():
+                task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
@@ -169,8 +179,8 @@ async def handle(client, addr, cfg):
             down_writer.close()
         if up_writer is not None or down_writer is not None:
             await asyncio.gather(
-                up_writer.wait_closed() if up_writer else asyncio.sleep(0),
-                down_writer.wait_closed() if down_writer else asyncio.sleep(0),
+                _safe_wait_closed(up_writer),
+                _safe_wait_closed(down_writer),
                 return_exceptions=True,
             )
 
