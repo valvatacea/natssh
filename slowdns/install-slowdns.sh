@@ -272,6 +272,11 @@ else
     echo -e "${GREEN}slowdns-dispatch.service aktif.${NC}"
 fi
 
+# Cron snapshot sesi SlowDNS (tiap menit)
+if ! crontab -l 2>/dev/null | grep -q "slowdns_sessions"; then
+    (crontab -l 2>/dev/null; echo "*/1 * * * * /usr/bin/python3 $BASE_DIR/slowdns_sessions.py snapshot >/dev/null 2>&1") | crontab -
+fi
+
 # Tampilkan public key
 echo ""
 echo -e "${YELLOW}================================================${NC}"
