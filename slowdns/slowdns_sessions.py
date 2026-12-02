@@ -268,6 +268,7 @@ def main():
             "up": 0,
             "down": 0,
             "status": "live",
+            "matched": False,
         }
 
     used = set()
@@ -282,11 +283,15 @@ def main():
         b = totals[pid]
         r["up"] = b["up"]
         r["down"] = b["down"]
+        r["matched"] = True
 
     for r in recs.values():
         if r.get("status") == "live" and r["session"] not in used:
-            r["end"] = int(time.time())
-            r["status"] = "done"
+            if r.get("matched"):
+                # Diproses sebelumnya tapi proses sudah mati -> tandai done
+                r["end"] = int(time.time())
+                r["status"] = "done"
+            # Belum pernah matched: biarkan live untuk snapshot berikutnya
 
     save(recs)
     live = sum(1 for r in recs.values() if r.get("status") == "live")
