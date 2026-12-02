@@ -268,6 +268,44 @@ edit_konfigurasi() {
     done
 }
 
+validasi_host_port() {
+    local val="$1"
+    local host="${val%:*}"
+    local port="${val##*:}"
+    if [ "$host" = "$val" ] || [ -z "$host" ] || [ -z "$port" ]; then
+        return 1
+    fi
+    if ! [[ "$port" =~ ^[0-9]+$ ]] || [ "$port" -lt 1 ] || [ "$port" -gt 65535 ]; then
+        return 1
+    fi
+    return 0
+}
+
+validasi_ipv4() {
+    local ip="$1"
+    local IFS='.'
+    read -r a b c d <<< "$ip"
+    if [ -z "$a" ] || [ -z "$b" ] || [ -z "$c" ] || [ -z "$d" ]; then
+        return 1
+    fi
+    for octet in "$a" "$b" "$c" "$d"; do
+        if ! [[ "$octet" =~ ^[0-9]+$ ]] || [ "$octet" -lt 0 ] || [ "$octet" -gt 255 ]; then
+            return 1
+        fi
+    done
+    return 0
+}
+
+validasi_interface() {
+    local iface="$1"
+    [ -d "/sys/class/net/$iface" ] && return 0 || return 1
+}
+
+validasi_domain() {
+    local dom="$1"
+    [[ "$dom" =~ ^[a-zA-Z0-9]([a-zA-Z0-9.-]*[a-zA-Z0-9])?$ ]] && return 0 || return 1
+}
+
 edit_var() {
     local key="$1" label="$2" cur="$3" desc="$4"
     local allow_zero="${5:-}"
@@ -290,6 +328,80 @@ edit_var() {
         [ "${baru}" = "0" ] && [ "${allow_zero}" != "1" ] && { pause; return; }
         [ -z "${baru}" ] && { pause; return; }
     fi
+
+    # Validasi nilai baru sesuai variabel
+    case "$key" in
+        SLOWDNS_UPSTREAM_ADDR|SLOWDNS_DISPATCH_LISTEN|SLOWDNS_SSH_TARGET|SLOWDNS_VMESS_TARGET|SLOWDNS_VLESS_TARGET|SLOWDNS_TROJAN_TARGET)
+            if ! validasi_host_port "$baru"; then
+                echo -e "${RED}Nilai tidak valid: $baru (format HOST:PORT, port 1-65535)${NC}"
+                pause
+                return
+            fi
+            ;;
+        SLOWDNS_UDP_ADDR)
+            if ! validasi_host_port "$baru"; then
+                echo -e "${RED}Nilai tidak valid: $baru (format IP:PORT)${NC}"
+                pause
+                return
+            fi
+            local host="${baru%:*}"
+            if ! validasi_ipv4 "$host"; then
+                echo -e "${RED}IP tidak valid: $host${NC}"
+                pause
+                return
+            fi
+            ;;
+        SLOWDNS_DIRECT_IPV4)
+            if ! validasi_ipv4 "$baru"; then
+                echo -e "${RED}IPv4 tidak valid: $baru${NC}"
+                pause
+                return
+            fi
+            if [ "$baru" = "127.0.0.1" ] || [ "$baru" = "0.0.0.0" ]; then
+                echo -e "${RED}IP tidak boleh 127.0.0.1 atau 0.0.0.0${NC}"
+                pause
+                return
+            fi
+            ;;
+        SLOWDNS_DIRECT_INTERFACE)
+            if ! validasi_interface "$baru"; then
+                echo -e "${RED}Interface tidak ada: $baru${NC}"
+                pause
+                return
+            fi
+            ;;
+        SLOWDNS_DIRECT_BINDINGS)
+            if [ -n "$baru" ]; then
+                local IFS=','
+                for pair in $baru; do
+                    local ip="${pair%,*}"
+                    local ifc="${pair#*,}"
+                    if [ "$ip" = "$pair" ] || [ "$ifc" = "$pair" ]; then
+                        echo -e "${RED}Format tidak valid: $pair (harus IP,interface)${NC}"
+                        pause
+                        return
+                    fi
+                    if ! validasi_ipv4 "$ip"; then
+                        echo -e "${RED}IP tidak valid: $ip${NC}"
+                        pause
+                        return
+                    fi
+                    if ! validasi_interface "$ifc"; then
+                        echo -e "${RED}Interface tidak ada: $ifc${NC}"
+                        pause
+                        return
+                    fi
+                done
+            fi
+            ;;
+        SLOWDNS_DOMAIN)
+            if ! validasi_domain "$baru"; then
+                echo -e "${RED}Domain tidak valid: $baru${NC}"
+                pause
+                return
+            fi
+            ;;
+    esac
 
     if grep -q "^${key}=" "${ENV_FILE}" 2>/dev/null; then
         sudo sed -i "s|^${key}=.*|${key}=${baru}|" "${ENV_FILE}"
@@ -318,7 +430,6 @@ pilih_record_type() {
     muat_env
     while true; do
         clear
-        garis
         echo -e "${YELLOW}   PILIH RECORD TYPE${NC}"
         garis
         echo ""
