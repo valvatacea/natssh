@@ -336,6 +336,9 @@ lihat_log() {
             2) journalctl -u "${DISPATCH_SERVICE}" -n 50 --no-pager 2>/dev/null; pause ;;
             3)
                 if [ -f "${LOG_DISPATCH}" ]; then
+                    ukuran=$(du -h "${LOG_DISPATCH}" 2>/dev/null | awk '{print $1}')
+                    echo -e "${CYAN}Ukuran : ${ukuran}${NC}"
+                    echo "---"
                     cat "${LOG_DISPATCH}" 2>/dev/null || echo -e "${RED}Gagal membaca log.${NC}"
                 else
                     echo -e "${RED}File log dispatcher tidak ditemukan.${NC}"

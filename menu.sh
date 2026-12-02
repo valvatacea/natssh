@@ -902,8 +902,8 @@ menu_monitor() {
             4) ws_peak ;;
             5) ws_peruser ;;
             6) status_sistem ;;
-            7) python3 "$DIR/slowdns_match.py" ;;
-            8) python3 "$DIR/slowdns_dispatch_history.py" ;;
+            7) python3 "$DIR/slowdns/slowdns_match.py" ;;
+            8) python3 "$DIR/slowdns/slowdns_dispatch_history.py" ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}" ;;
         esac

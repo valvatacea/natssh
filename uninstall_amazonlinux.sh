@@ -166,8 +166,7 @@ else
     echo -e "${YELLOW}Folder dipertahankan. Membersihkan file yang dikenal saja...${NC}"
     rm -f "$DIR"/menu.sh "$DIR"/ws.py "$DIR"/autokill.sh "$DIR"/natssh.sh \
           "$DIR"/natssh_amazonlinux.sh "$DIR"/slowdns.sh "$DIR"/slowdns_amazonlinux.sh \
-          "$DIR"/slowdns_dispatch.py "$DIR"/slowdns_dispatch_history.py \
-          "$DIR"/slowdns_match.py "$DIR"/slowdns_sessions.py "$DIR"/autokill_v2.sh \
+          "$DIR"/slowdns/slowdns_dispatch_history.py "$DIR"/slowdns/slowdns_match.py "$DIR"/slowdns/slowdns_sessions.py "$DIR"/autokill_v2.sh \
           "$DIR"/autobackup.sh "$DIR"/uninstall.sh "$DIR"/uninstall_amazonlinux.sh \
           "$DIR"/promo_rotate.sh "$DIR"/sess_audit.py "$DIR"/reap.py "$DIR"/audit_kill.py \
           "$DIR"/ws_match.py "$DIR"/generate_cdn_geo.sh "$DIR"/unsuspend.sh \
