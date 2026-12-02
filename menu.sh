@@ -318,7 +318,7 @@ pilih_akun() {
     # Cetak daftar akun jualan bernomor -> set global AKUN; return 1 bila batal/kosong/salah
     AKUN=""
     local users=()
-    while read u; do users+=("$u"); done < <(awk -F: '$3 >= 1000 {print $1}' /etc/passwd | while read -r acc; do [ -d "/home/$acc" ] && echo "$acc"; done)
+    while read u; do users+=("$u"); done < <(awk -F: '$3 > 1000 {print $1}' /etc/passwd | while read -r acc; do [ -d "/home/$acc" ] && echo "$acc"; done)
     if [ ${#users[@]} -eq 0 ]; then
         echo -e "${RED}Tidak ada akun jualan.${NC}"
         return 1
