@@ -934,10 +934,13 @@ echo -e "${GREEN}SSH Enhanced diaktifkan.${NC}"
 echo -e "\n[*] Membuat perintah pintas 'natssh'..."
 cat > /usr/local/bin/natssh << EOF
 #!/bin/bash
-exec $DIR/menu.sh \$@
+# Jalankan menu sebagai root agar passwd -S dan usermod -L/-U berjalan dengan benar.
+# Tanpa sudo, menu dieksekusi sebagai user biasa (ec2-user) dan gagal diam-diam
+# saat mengecek status akun / mengunci membuka kunci akun.
+exec sudo $DIR/menu.sh \$@
 EOF
 chmod +x /usr/local/bin/natssh
-echo -e "${GREEN}Perintah 'natssh' telah dibuat. Ketik 'natssh' untuk membuka menu.${NC}"
+echo -e "${GREEN}Perintah 'natssh' telah dibuat (jalan sebagai root via sudo). Ketik 'natssh' untuk membuka menu.${NC}"
 echo -e "\n[*] SlowDNS server (opsional)..."
 if [ ! -f "$DIR/slowdns/install-slowdns.sh" ]; then
     echo -e "${RED}Wrapper SlowDNS tidak ditemukan: $DIR/slowdns/install-slowdns.sh${NC}"
