@@ -407,7 +407,7 @@ akun_daftar() {
         local exp status
         exp=$(chage -l "$user" | grep "Account expires" | awk -F": " '{print $2}')
         status=$(passwd -S "$user" | awk '{print $2}')
-        [ "$status" == "L" ] && st="${RED}LOCKED${NC}" || st="${GREEN}AKTIF${NC}"
+        [[ "$status" == L* ]] && st="${RED}LOCKED${NC}" || st="${GREEN}AKTIF${NC}"
         echo -e ""
         echo -e "Akun: ${CYAN}$user${NC} | Exp: ${YELLOW}$exp${NC} | Status: $st"
         echo -e "${CYAN}--- AKSI ---${NC}"
