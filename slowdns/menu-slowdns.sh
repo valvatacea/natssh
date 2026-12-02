@@ -129,6 +129,13 @@ kontrol_dispatch() {
                 if [ "$CURRENT" = "$NEW" ]; then
                     echo -e "${CYAN}Sedang menggunakan dispatcher.${NC}"
                 else
+                    echo -n "Yakin mengaktifkan dispatcher? (y/N): "
+                    read -r konfirm
+                    if [[ ! "$konfirm" =~ ^[Yy]$ ]]; then
+                        echo -e "${YELLOW}Dibatalkan.${NC}"
+                        pause
+                        continue
+                    fi
                     sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=${NEW}|" "${ENV_FILE}"
                     muat_env
                     echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR diatur ke ${NEW} (dispatcher)${NC}"
@@ -143,6 +150,13 @@ kontrol_dispatch() {
                 if [ "$CURRENT" = "$NEW" ]; then
                     echo -e "${CYAN}Sedang menggunakan SSH langsung.${NC}"
                 else
+                    echo -n "Yakin menonaktifkan dispatcher? (y/N): "
+                    read -r konfirm
+                    if [[ ! "$konfirm" =~ ^[Yy]$ ]]; then
+                        echo -e "${YELLOW}Dibatalkan.${NC}"
+                        pause
+                        continue
+                    fi
                     sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=${NEW}|" "${ENV_FILE}"
                     muat_env
                     echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR diatur ke ${NEW} (SSH langsung)${NC}"
@@ -154,10 +168,24 @@ kontrol_dispatch() {
             3)
                 CURRENT=$(grep '^SLOWDNS_UPSTREAM_ADDR=' "${ENV_FILE}" | cut -d= -f2-)
                 if [ "$CURRENT" = "$SLOWDNS_SSH_TARGET" ]; then
+                    echo -n "Yakin mengaktifkan dispatcher dan restart slowdns? (y/N): "
+                    read -r konfirm
+                    if [[ ! "$konfirm" =~ ^[Yy]$ ]]; then
+                        echo -e "${YELLOW}Dibatalkan.${NC}"
+                        pause
+                        continue
+                    fi
                     sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=${SLOWDNS_DISPATCH_LISTEN}|" "${ENV_FILE}"
                     muat_env
                     echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR diatur ke ${SLOWDNS_DISPATCH_LISTEN} (dispatcher)${NC}"
                     sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
+                fi
+                echo -n "Yakin restart dispatcher? (y/N): "
+                read -r konfirm
+                if [[ ! "$konfirm" =~ ^[Yy]$ ]]; then
+                    echo -e "${YELLOW}Dibatalkan.${NC}"
+                    pause
+                    continue
                 fi
                 sudo systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
                 pause
