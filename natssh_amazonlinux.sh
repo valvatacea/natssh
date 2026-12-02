@@ -830,10 +830,6 @@ if ! crontab -l 2>/dev/null | grep -q "sess_audit"; then
     (crontab -l 2>/dev/null; echo "*/2 * * * * /usr/bin/python3 $DIR/sess_audit.py >/dev/null 2>&1") | crontab -
 fi
 
-if ! crontab -l 2>/dev/null | grep -q "slowdns_sessions"; then
-    (crontab -l 2>/dev/null; echo "*/1 * * * * /usr/bin/python3 $DIR/slowdns/slowdns_sessions.py snapshot >/dev/null 2>&1") | crontab -
-fi
-
 if ! crontab -l 2>/dev/null | grep -q "systemctl.*restart.*natssh-ws"; then
     (crontab -l 2>/dev/null; echo "0 4 * * * /usr/bin/systemctl restart natssh-ws >/dev/null 2>&1") | crontab -
 fi
