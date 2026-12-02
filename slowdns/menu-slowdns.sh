@@ -411,17 +411,25 @@ edit_var() {
     muat_env
     echo -e "${GREEN}${label} tersimpan: ${baru}${NC}"
     if [ "${key}" = "SLOWDNS_DISPATCH_LISTEN" ] || [ "${key}" = "SLOWDNS_SSH_TARGET" ] || [ "${key}" = "SLOWDNS_VMESS_TARGET" ] || [ "${key}" = "SLOWDNS_VLESS_TARGET" ] || [ "${key}" = "SLOWDNS_TROJAN_TARGET" ]; then
-        read -p "Restart slowdns-dispatch sekarang? (y/N): " rst
+        echo -n "Restart slowdns-dispatch sekarang? (y/N): "
+        read -r rst
         rst="$(echo "${rst}" | xargs)"
-        if [[ "${rst}" =~ ^[Yy]$ ]]; then
-            sudo systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
+        if [[ ! "${rst}" =~ ^[Yy]$ ]]; then
+            echo -e "${YELLOW}Dibatalkan.${NC}"
+            pause
+            return
         fi
+        sudo systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
     else
-        read -p "Restart slowdns sekarang? (y/N): " rst
+        echo -n "Restart slowdns sekarang? (y/N): "
+        read -r rst
         rst="$(echo "${rst}" | xargs)"
-        if [[ "${rst}" =~ ^[Yy]$ ]]; then
-            sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart.${NC}"
+        if [[ ! "${rst}" =~ ^[Yy]$ ]]; then
+            echo -e "${YELLOW}Dibatalkan.${NC}"
+            pause
+            return
         fi
+        sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart.${NC}"
     fi
     pause
 }
