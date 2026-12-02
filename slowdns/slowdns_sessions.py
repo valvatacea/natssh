@@ -99,21 +99,129 @@ def sshd_procs():
     return res
 
 
+def hex_ip4_to_decimal(hex_ip):
+    """Ubah 8-digit hex IP dari /proc/net/tcp (little-endian) jadi 'a.b.c.d'."""
+    try:
+        b = bytes.fromhex(hex_ip)
+        b = b[::-1]  # balik urutan byte (host byte order -> network byte order)
+        return f"{b[0]}.{b[1]}.{b[2]}.{b[3]}"
+    except (ValueError, IndexError):
+        return None
+
+
+def parse_addr_port(addr):
+    """'127.0.0.1:22' -> ('127.0.0.1', 22); '[::1]:22' -> ('::1', 22)"""
+    if addr.startswith("["):
+        rb = addr.find("]")
+        if rb == -1:
+            return None, None
+        ip = addr[1:rb]
+        rest = addr[rb + 1:]
+        if rest.startswith(":"):
+            try:
+                return ip, int(rest[1:])
+            except ValueError:
+                return ip, None
+        return ip, None
+    try:
+        host, port = addr.rsplit(":", 1)
+        return host, int(port)
+    except ValueError:
+        return addr, None
+
+
 def socket_bytes(procs):
-    out = run(["ss", "-ti", "-n", "-p"])
+    """Perolehi bytes_sent/bytes_received per PID lewat /proc (fallback bila ss -p tidak tampilkan proses).
+
+    ss -ti -n punya bytes_sent/bytes_received tapi tanpa PID.
+    /proc/net/tcp punya inode tapi tanpa bytes.
+    Gabungkan keduanya via (local_addr:port, remote_addr:port) + inode dari /proc/[pid]/fd.
+    """
+    # 1. inode -> pid dari /proc/[pid]/fd/*
+    inode_to_pid = {}
+    for pid in procs:
+        try:
+            for fd_name in os.listdir(f"/proc/{pid}/fd"):
+                try:
+                    link = os.readlink(f"/proc/{pid}/fd/{fd_name}")
+                    if link.startswith("socket:["):
+                        inode_to_pid[link[8:-1]] = pid
+                except OSError:
+                    pass
+        except OSError:
+            pass
+
+    # 2. (laddr_decimal, lport, raddr_decimal, rport) -> inode dari /proc/net/tcp (IPv4)
+    addr_to_inode = {}
+    try:
+        with open("/proc/net/tcp") as f:
+            next(f)  # header
+            for line in f:
+                p = line.split()
+                if len(p) < 11:
+                    continue
+                try:
+                    local = p[1]
+                    remote = p[2]
+                    # inode biasanya index 11; coba 10 lalu 9 sebagai fallback
+                    inode = None
+                    for idx in (11, 10, 9):
+                        if idx < len(p) and p[idx].isdigit():
+                            inode = p[idx]
+                            break
+                    if not inode:
+                        continue
+                    laddr_h, lport_h = local.rsplit(":", 1)
+                    raddr_h, rport_h = remote.rsplit(":", 1)
+                    laddr = hex_ip4_to_decimal(laddr_h)
+                    raddr = hex_ip4_to_decimal(raddr_h)
+                    if laddr is None or raddr is None:
+                        continue
+                    lport = int(lport_h, 16)
+                    rport = int(rport_h, 16)
+                except (ValueError, IndexError):
+                    continue
+                addr_to_inode[(laddr, lport, raddr, rport)] = inode
+    except OSError:
+        pass
+
+    # 3. Ambil bytes dari ss -ti -n, cocokkan via address:port -> inode -> pid
     totals = {pid: {"up": 0, "down": 0} for pid in procs}
+    out = run(["ss", "-ti", "-n"])
+    if not out:
+        return totals
+
     lines = out.splitlines()
-    for i, line in enumerate(lines):
-        if "users:((" not in line:
-            continue
-        m = re.search(r"pid=(\d+)", line)
-        if not m or m.group(1) not in totals:
-            continue
-        nxt = lines[i + 1] if i + 1 < len(lines) else ""
-        for key, attr in (("bytes_sent", "up"), ("bytes_received", "down")):
-            mm = re.search(key + r":(\d+)", nxt)
-            if mm:
-                totals[m.group(1)][attr] += int(mm.group(1))
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        parts = line.split()
+        if len(parts) >= 5 and parts[0] in ("ESTAB", "SYN-RECV", "CLOSE-WAIT", "FIN-WAIT", "TIME-WAIT"):
+            try:
+                local = parts[3]
+                remote = parts[4]
+                laddr, lport = parse_addr_port(local)
+                raddr, rport = parse_addr_port(remote)
+                if laddr is None or lport is None or raddr is None or rport is None:
+                    i += 1
+                    continue
+                key = (laddr, lport, raddr, rport)
+            except (ValueError, IndexError):
+                i += 1
+                continue
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            bs = re.search(r"bytes_sent:(\d+)", nxt)
+            br = re.search(r"bytes_received:(\d+)", nxt)
+            if bs or br:
+                inode = addr_to_inode.get(key)
+                if inode and inode in inode_to_pid:
+                    pid = inode_to_pid[inode]
+                    if bs:
+                        totals[pid]["up"] += int(bs.group(1))
+                    if br:
+                        totals[pid]["down"] += int(br.group(1))
+        i += 1
+
     return totals
 
 
