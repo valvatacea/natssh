@@ -152,6 +152,12 @@ kontrol_dispatch() {
                 pause
                 ;;
             3)
+                CURRENT=$(grep '^SLOWDNS_UPSTREAM_ADDR=' "${ENV_FILE}" | cut -d= -f2-)
+                if [ "$CURRENT" = "$SLOWDNS_SSH_TARGET" ]; then
+                    sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=${SLOWDNS_DISPATCH_LISTEN}|" "${ENV_FILE}"
+                    muat_env
+                    echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR diatur ke ${SLOWDNS_DISPATCH_LISTEN} (dispatcher)${NC}"
+                fi
                 sudo systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
                 pause
                 ;;
