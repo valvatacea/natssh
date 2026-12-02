@@ -96,9 +96,36 @@ kontrol_slowdns() {
         echo "  0. Kembali"
         read -p "Pilih (0-3): " p || return
         case $p in
-            1) sudo systemctl start "${SERVICE}" && echo -e "${GREEN}slowdns started.${NC}" || echo -e "${RED}Gagal start.${NC}"; pause ;;
-            2) sudo systemctl stop "${SERVICE}" && echo -e "${YELLOW}slowdns stopped.${NC}" || echo -e "${RED}Gagal stop.${NC}"; pause ;;
-            3) sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart.${NC}"; pause ;;
+            1) echo -n "Yakin memulai slowdns? (y/N): "
+               read -r konfirm
+               if [[ ! "$konfirm" =~ ^[Yy]$ ]]; then
+                   echo -e "${YELLOW}Dibatalkan.${NC}"
+                   pause
+                   continue
+               fi
+               sudo systemctl start "${SERVICE}" && echo -e "${GREEN}slowdns started.${NC}" || echo -e "${RED}Gagal start.${NC}"
+               pause
+               ;;
+            2) echo -n "Yakin menghentikan slowdns? (y/N): "
+               read -r konfirm
+               if [[ ! "$konfirm" =~ ^[Yy]$ ]]; then
+                   echo -e "${YELLOW}Dibatalkan.${NC}"
+                   pause
+                   continue
+               fi
+               sudo systemctl stop "${SERVICE}" && echo -e "${YELLOW}slowdns stopped.${NC}" || echo -e "${RED}Gagal stop.${NC}"
+               pause
+               ;;
+            3) echo -n "Yakin merestart slowdns? (y/N): "
+               read -r konfirm
+               if [[ ! "$konfirm" =~ ^[Yy]$ ]]; then
+                   echo -e "${YELLOW}Dibatalkan.${NC}"
+                   pause
+                   continue
+               fi
+               sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart.${NC}"
+               pause
+               ;;
             0) return ;;
             *) echo -e "${RED}Pilihan tidak valid.${NC}"; pause ;;
         esac
