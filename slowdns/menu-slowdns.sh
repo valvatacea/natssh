@@ -157,6 +157,7 @@ kontrol_dispatch() {
                     sudo sed -i "s|^SLOWDNS_UPSTREAM_ADDR=.*|SLOWDNS_UPSTREAM_ADDR=${SLOWDNS_DISPATCH_LISTEN}|" "${ENV_FILE}"
                     muat_env
                     echo -e "${CYAN}Otomatis: SLOWDNS_UPSTREAM_ADDR diatur ke ${SLOWDNS_DISPATCH_LISTEN} (dispatcher)${NC}"
+                    sudo systemctl restart "${SERVICE}" && echo -e "${GREEN}slowdns restarted.${NC}" || echo -e "${RED}Gagal restart slowdns.${NC}"
                 fi
                 sudo systemctl restart "${DISPATCH_SERVICE}" && echo -e "${GREEN}slowdns-dispatch restarted.${NC}" || echo -e "${RED}Gagal restart dispatcher.${NC}"
                 pause
