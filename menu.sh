@@ -2124,7 +2124,10 @@ conf_banner() {
                 ;;
             2)
                 maxlog=$(grep "^MAX_LOGIN=" "${DIR}/config/.env" 2>/dev/null | cut -d= -f2)
-                maxlog=${maxlog:-5}
+                if [ -z "$maxlog" ]; then
+                    echo -e "${YELLOW}PERINGATAN: MAX_LOGIN tidak ditemukan di config/.env, menggunakan default 5.${NC}"
+                    maxlog=5
+                fi
                 cat > /etc/issue.net <<BEOF
 <br>
 <center>
@@ -3798,9 +3801,11 @@ promo_menu() {
                 done
                 tg=$(echo "$selected" | xargs)
                 [ -z "$tg" ] && { echo -e "${RED}Target tidak valid (batal)${NC}"; pause; continue; }
+                read -p "Aktifkan segera? (y/N): " ena
+                [[ "$ena" =~ ^[Yy]$ ]] && enabled=1 || enabled=0
                 s=$(date +%s)
                 new_end=$((s + dh*86400))
-                echo "${slot}|${s}|${dh}|${iv}|1|${jd_sec}|${tg}" >> /root/natssh/config/promo/promo_schedule.conf
+                echo "${slot}|${s}|${dh}|${iv}|${enabled}|${jd_sec}|${tg}" >> /root/natssh/config/promo/promo_schedule.conf
                 echo -e "${GREEN}Target: $tg${NC}"
                 echo -e "${GREEN}Jeda sesi: ${jd_sec}s${NC}"
                 # auto-enable cron promo_rotate jika belum ada
@@ -3822,7 +3827,7 @@ promo_menu() {
                         end=$((start + days*86400))
                         start_str=$(date -d "@$start" '+%d/%m %H:%M')
                         end_str=$(date -d "@$end" '+%d/%m %H:%M')
-                        echo -e "  ${CYAN}$i.${NC} ${YELLOW}$slot${NC}  |  durasi: ${days}h  |  interval: ${interval}m  |  jeda: ${jeda}s  |  $start_str → $end_str"
+                        echo -e "  ${CYAN}$i.${NC} ${YELLOW}$slot${NC}  |  durasi: ${days} hari  |  interval: ${interval}m  |  jeda: ${jeda}s  |  $start_str → $end_str"
                         i=$((i+1))
                     done < /root/natssh/config/promo/promo_schedule.conf
                 else
@@ -3933,7 +3938,7 @@ promo_menu() {
                             status="${RED}○ NONAKTIF${NC}"
                         fi
                         _tg_disp="${targets:-—}"
-                        echo -e "  ${CYAN}$i.${NC} ${YELLOW}$slot${NC}  |  durasi: ${days}h  |  interval: ${interval}m  |  jeda: ${jeda}s  |  $start_str → $end_str  |  $status  |  target: ${_tg_disp}"
+                        echo -e "  ${CYAN}$i.${NC} ${YELLOW}$slot${NC}  |  durasi: ${days} hari  |  interval: ${interval}m  |  jeda: ${jeda}s  |  $start_str → $end_str  |  $status  |  target: ${_tg_disp}"
                         i=$((i+1))
                     done < /root/natssh/config/promo/promo_schedule.conf
                     echo ""
@@ -3961,6 +3966,21 @@ promo_menu() {
                     fi
                 else
                     echo -e "${YELLOW}Jadwal '$toggled_slot' DINONAKTIFKAN.${NC}"
+                fi
+                # Cek apakah masih ada jadwal aktif; jika tidak, hapus cron
+                _now=$(date +%s)
+                _active_count=0
+                if [ -f /root/natssh/config/promo/promo_schedule.conf ]; then
+                    while IFS='|' read -r _s _st _d _iv _en _jd _tg; do
+                        [ -z "$_s" ] && continue
+                        [ "$_en" = "1" ] || continue
+                        _end=$((_st + _d*86400))
+                        [ "$_now" -ge "$_st" ] && [ "$_now" -le "$_end" ] && _active_count=$((_active_count+1))
+                    done < /root/natssh/config/promo/promo_schedule.conf
+                fi
+                if [ "$_active_count" -eq 0 ]; then
+                    crontab -l 2>/dev/null | grep -v "promo_rotate.sh" | crontab - 2>/dev/null
+                    echo -e "${YELLOW}Cron promo_rotate dinonaktifkan (tidak ada jadwal aktif).${NC}"
                 fi
                 ;;
 
@@ -3998,24 +4018,6 @@ promo_menu() {
                 fi
                 echo ""
                 # Target per-slot
-                _has_target=0
-                if [ -f /root/natssh/config/promo/promo_schedule.conf ]; then
-                    while IFS='|' read -r _ps _pst _pd _piv _pen _pjd; do
-                        [ -z "$_ps" ] && continue
-                        if [ -f /root/natssh/config/promo/promo_targets_${_ps}.conf ] && [ -s /root/natssh/config/promo/promo_targets_${_ps}.conf ]; then
-                            [ "$_has_target" -eq 0 ] && echo -e "${YELLOW}Target Akun (per slot):${NC}"
-                            _slot_has_target=0
-                            while read -r u; do
-                                u=$(echo "$u" | xargs)
-                                [ -z "$u" ] && continue
-                                [ "$_slot_has_target" -eq 0 ] && echo -e "  Slot ${CYAN}$_ps${NC}:"
-                                _slot_has_target=1
-                                _has_target=1
-                                echo -e "    - ${CYAN}$u${NC}"
-                            done < /root/natssh/config/promo/promo_targets_${_ps}.conf
-                        fi
-                    done < /root/natssh/config/promo/promo_schedule.conf
-                fi
                 echo ""
                 # Backup
                 if [ -f /root/natssh/banners/.default_backup ]; then
@@ -4055,7 +4057,7 @@ promo_menu() {
                             status="${RED}○ NONAKTIF${NC}"
                         fi
                         _tg_disp="${targets:-—}"
-                        echo -e "  ${CYAN}$i.${NC} ${YELLOW}$slot${NC}  |  durasi: ${days}h  |  interval: ${interval}m  |  jeda: ${jeda}s  |  $start_str → $end_str  |  $status  |  target: ${_tg_disp}"
+                        echo -e "  ${CYAN}$i.${NC} ${YELLOW}$slot${NC}  |  durasi: ${days} hari  |  interval: ${interval}m  |  jeda: ${jeda}s  |  $start_str → $end_str  |  $status  |  target: ${_tg_disp}"
                         i=$((i+1))
                     done < /root/natssh/config/promo/promo_schedule.conf
                 else
@@ -4092,20 +4094,35 @@ promo_menu() {
                     done < /root/natssh/config/promo/promo_schedule.conf
                 fi
                 if [ "$_has_active" = "0" ]; then
-                    _backup_tmp="/tmp/issue_banner_backup_$(date +%s)"
-                    if [ -f /etc/issue.net ]; then
-                        cp /etc/issue.net "$_backup_tmp"
-                    fi
                     if [ -f /root/natssh/banners/.default_backup ]; then
                         cp /root/natssh/banners/.default_backup /etc/issue.net
+                        echo -e "${GREEN}Banner restored from .default_backup.${NC}"
                     elif [ -f /root/natssh/banners/default.txt ]; then
                         cp /root/natssh/banners/default.txt /etc/issue.net
-                    elif [ -f "$_backup_tmp" ]; then
-                        cp "$_backup_tmp" /etc/issue.net 2>/dev/null || true
+                        echo -e "${GREEN}Banner restored from default.txt.${NC}"
+                    else
+                        echo -e "${RED}Gagal restore: tidak ada .default_backup atau default.txt${NC}"
+                        echo -e "${YELLOW}Buat file banners/default.txt atau jalankan promo terlebih dahulu untuk membuat .default_backup.${NC}"
+                        pause
+                        continue
                     fi
-                    echo -e "${GREEN}Banner restored to default.${NC}"
                 else
                     echo -e "${YELLOW}Masih ada promo aktif lain — banner tidak di-restore.${NC}"
+                fi
+                # Cek apakah masih ada jadwal aktif; jika tidak, hapus cron
+                _now=$(date +%s)
+                _active_count=0
+                if [ -f /root/natssh/config/promo/promo_schedule.conf ]; then
+                    while IFS='|' read -r _s _st _d _iv _en _jd _tg; do
+                        [ -z "$_s" ] && continue
+                        [ "$_en" = "1" ] || continue
+                        _end=$((_st + _d*86400))
+                        [ "$_now" -ge "$_st" ] && [ "$_now" -le "$_end" ] && _active_count=$((_active_count+1))
+                    done < /root/natssh/config/promo/promo_schedule.conf
+                fi
+                if [ "$_active_count" -eq 0 ]; then
+                    crontab -l 2>/dev/null | grep -v "promo_rotate.sh" | crontab - 2>/dev/null
+                    echo -e "${YELLOW}Cron promo_rotate dinonaktifkan (tidak ada jadwal aktif).${NC}"
                 fi
                 echo "$(date '+%F %T') PROMO CANCEL restore" >> /root/natssh/logs/promo.log
                 ;;
