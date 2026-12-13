@@ -356,7 +356,6 @@ wget -qO "$DIR/unsuspend.sh" https://raw.githubusercontent.com/valvatacea/natssh
 wget -qO "$DIR/autobackup.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/autobackup.sh
 wget -qO "$DIR/uninstall.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/uninstall.sh
 wget -qO "$DIR/apply_speed.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/apply_speed.sh
-wget -qO "$DIR/promo_rotate.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/promo_rotate.sh
 wget -qO "$DIR/sess_audit.py" https://raw.githubusercontent.com/valvatacea/natssh/main/sess_audit.py
 wget -qO "$DIR/reap.py" https://raw.githubusercontent.com/valvatacea/natssh/main/reap.py
 wget -qO "$DIR/audit_kill.py" https://raw.githubusercontent.com/valvatacea/natssh/main/audit_kill.py
@@ -365,14 +364,14 @@ wget -qO "$DIR/slowdns/slowdns_sessions.py" https://raw.githubusercontent.com/va
 wget -qO "$DIR/slowdns/slowdns_match.py" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns_match.py
 wget -qO "$DIR/generate_cdn_geo.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/generate_cdn_geo.sh
 
-for f in menu.sh ws.py autokill.sh unsuspend.sh autobackup.sh uninstall.sh apply_speed.sh promo_rotate.sh sess_audit.py reap.py audit_kill.py ws_match.py slowdns/slowdns_sessions.py slowdns/slowdns_match.py generate_cdn_geo.sh; do
+for f in menu.sh ws.py autokill.sh unsuspend.sh autobackup.sh uninstall.sh apply_speed.sh sess_audit.py reap.py audit_kill.py ws_match.py slowdns/slowdns_sessions.py slowdns/slowdns_match.py generate_cdn_geo.sh; do
     [ -s "$DIR/$f" ] || { echo "Gagal mengunduh $f (repo privat/offline?)"; exit 1; }
 done
 echo -e "\n[*] Port WebSocket akan disetel via Environment systemd (ws.py v2): ${ws_port}"
 ## Fase 3: Persiapan File & Port (selesai)
 
 echo -e "\n[*] Mengatur izin eksekusi..."
-chmod +x "$DIR/menu.sh" "$DIR/autokill.sh" "$DIR/unsuspend.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/apply_speed.sh" "$DIR/promo_rotate.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/slowdns/slowdns_sessions.py" "$DIR/slowdns/slowdns_match.py" "$DIR/generate_cdn_geo.sh"
+chmod +x "$DIR/menu.sh" "$DIR/autokill.sh" "$DIR/unsuspend.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/apply_speed.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/slowdns/slowdns_sessions.py" "$DIR/slowdns/slowdns_match.py" "$DIR/generate_cdn_geo.sh"
 
 echo -e "\n[*] Menghasilkan cdn_geo.conf dari cache IP Cloudflare/CloudFront..."
 bash "$DIR/generate_cdn_geo.sh"
