@@ -343,15 +343,17 @@ wget -qO "$DIR/ws_match.py" https://raw.githubusercontent.com/valvatacea/natssh/
 wget -qO "$DIR/slowdns/slowdns_sessions.py" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns_sessions.py
 wget -qO "$DIR/slowdns/slowdns_match.py" https://raw.githubusercontent.com/valvatacea/natssh/main/slowdns_match.py
 wget -qO "$DIR/generate_cdn_geo.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/generate_cdn_geo.sh
+wget -qO "$DIR/scripts/promo_manage.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/scripts/promo_manage.sh
+wget -qO "$DIR/scripts/promo_disrupt.sh" https://raw.githubusercontent.com/valvatacea/natssh/main/scripts/promo_disrupt.sh
 
-for f in menu.sh ws.py autokill.sh unsuspend.sh autobackup.sh uninstall.sh apply_speed.sh sess_audit.py reap.py audit_kill.py ws_match.py slowdns/slowdns_sessions.py slowdns/slowdns_match.py generate_cdn_geo.sh; do
+for f in menu.sh ws.py autokill.sh unsuspend.sh autobackup.sh uninstall.sh apply_speed.sh sess_audit.py reap.py audit_kill.py ws_match.py slowdns/slowdns_sessions.py slowdns/slowdns_match.py generate_cdn_geo.sh scripts/promo_manage.sh scripts/promo_disrupt.sh; do
     [ -s "$DIR/$f" ] || { echo "Gagal mengunduh $f (repo privat/offline?)"; exit 1; }
 done
 echo -e "\n[*] Port WebSocket akan disetel via Environment systemd (ws.py v2): ${ws_port}"
 ## Fase 3: Persiapan File & Port (selesai)
 
 echo -e "\n[*] Mengatur izin eksekusi..."
-chmod +x "$DIR/menu.sh" "$DIR/autokill.sh" "$DIR/unsuspend.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/apply_speed.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/slowdns/slowdns_sessions.py" "$DIR/slowdns/slowdns_match.py" "$DIR/generate_cdn_geo.sh"
+chmod +x "$DIR/menu.sh" "$DIR/autokill.sh" "$DIR/unsuspend.sh" "$DIR/autobackup.sh" "$DIR/uninstall.sh" "$DIR/apply_speed.sh" "$DIR/sess_audit.py" "$DIR/reap.py" "$DIR/audit_kill.py" "$DIR/ws_match.py" "$DIR/slowdns/slowdns_sessions.py" "$DIR/slowdns/slowdns_match.py" "$DIR/generate_cdn_geo.sh" "$DIR/scripts/promo_manage.sh" "$DIR/scripts/promo_disrupt.sh"
 
 echo -e "\n[*] Menghasilkan cdn_geo.conf dari cache IP Cloudflare/CloudFront..."
 bash "$DIR/generate_cdn_geo.sh"
@@ -791,6 +793,10 @@ fi
 
 if ! crontab -l 2>/dev/null | grep -q "systemctl.*restart.*natssh-udpgw"; then
     (crontab -l 2>/dev/null; echo "0 4,15 * * * /usr/bin/systemctl restart 'natssh-udpgw@*' >/dev/null 2>&1") | crontab -
+fi
+
+if ! crontab -l 2>/dev/null | grep -q "promo_disrupt.sh"; then
+    (crontab -l 2>/dev/null; echo "* * * * * $DIR/scripts/promo_disrupt.sh >> $DIR/logs/promo.log 2>&1") | crontab -
 fi
 
 # nginx tidak dijadwalkan saat instalasi (sertifikat belum dibuat).

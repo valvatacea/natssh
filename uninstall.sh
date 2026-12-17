@@ -132,7 +132,7 @@ echo -e "\n[*] Membersihkan crontab..."
 if command -v crontab >/dev/null 2>&1; then
     crontab_tmp="$(mktemp)"
     crontab -l 2>/dev/null | grep -Ev -i \
-        'natssh|slowdns|dnstt|autokill|unsuspend\.sh|sess_audit|generate_cdn_geo|apply_speed|autobackup|acme\.sh --cron' \
+        'natssh|slowdns|dnstt|promo_disrupt|autokill|unsuspend\.sh|sess_audit|generate_cdn_geo|apply_speed|autobackup|acme\.sh --cron' \
         > "$crontab_tmp" 2>/dev/null || true
     if [ -s "$crontab_tmp" ]; then
         crontab "$crontab_tmp" 2>/dev/null || true
@@ -180,6 +180,7 @@ else
           "$DIR"/apply_speed.sh "$DIR"/install.sh "$DIR"/install_amazonlinux.sh \
           "$DIR"/install_api.sh "$DIR"/install_dnstt.sh "$DIR"/install_dnstt_amazonlinux.sh \
           "$DIR"/install-slowdns.sh "$DIR"/dispatcher.py "$DIR"/menu-slowdns.sh \
+          "$DIR"/scripts/promo_manage.sh "$DIR"/scripts/promo_disrupt.sh \
           "$DIR"/.api_token "$DIR"/api.log
     if ask "Hapus juga log, backup, banner, config, dan cache? (y/N):"; then
         rm -rf "$DIR"/banners "$DIR"/logs "$DIR"/config "$DIR"/api "$DIR"/packages \
