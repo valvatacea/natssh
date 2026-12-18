@@ -102,9 +102,83 @@ promo_add() {
 
     read -p "Nama promo: " nama
     [ -z "$nama" ] && { echo -e "${RED}Nama wajib diisi.${NC}"; return 1; }
+    if [[ "$nama" == *"|"* ]]; then
+        echo -e "${RED}Nama promo tidak boleh mengandung karakter '|'.${NC}"; return 1
+    fi
+    # Cek duplikat nama_promo atau id_promo
+    if [ -f "${PROMO_CONF}" ]; then
+        while IFS='|' read -r ex_id ex_nama _ _ _ _ _ _; do
+            [ -z "$ex_id" ] && continue
+            if [ "$ex_nama" = "$nama" ] || [ "$ex_id" = "$nama" ]; then
+                echo -e "${RED}Nama promo '$nama' sudah ada (id: $ex_id).${NC}"; return 1
+            fi
+        done < "${PROMO_CONF}"
+    fi
 
-    read -p "User target (pisah koma jika banyak): " user
-    [ -z "$user" ] && { echo -e "${RED}User target wajib diisi.${NC}"; return 1; }
+    # --- Pilih user target (pakai daftar akun dari menu.sh) ---
+    local users=()
+    while read u; do users+=("$u"); done < <(awk -F: '$3 > 1000 {print $1}' /etc/passwd | while read -r acc; do [ -d "/home/$acc" ] && echo "$acc"; done)
+    if [ ${#users[@]} -eq 0 ]; then
+        echo -e "${RED}Tidak ada akun SSH jualan.${NC}"; return 1
+    fi
+    echo -e "${YELLOW}--- DAFTAR AKUN SSH ---${NC}"
+    local i u
+    for i in "${!users[@]}"; do
+        u=${users[$i]}
+        echo -e "$((i+1)). ${CYAN}$u${NC}"
+    done
+    echo ""
+    read -p "Pilih user (nomor/nama, pisah koma jika banyak, 0=batal): " pilih_user
+    [ -z "$pilih_user" ] && { echo -e "${RED}User target wajib diisi.${NC}"; return 1; }
+    [ "$pilih_user" == "0" ] && { echo -e "${YELLOW}Dibatalkan.${NC}"; return 0; }
+
+    local result=""
+    local item
+    IFS=',' read -ra items <<< "$pilih_user"
+    for item in "${items[@]}"; do
+        item=$(echo "$item" | xargs)
+        [ -z "$item" ] && continue
+
+        # Terjemahkan nomor ke username
+        if [[ "$item" =~ ^[0-9]+$ ]]; then
+            if [ "$item" -ge 1 ] && [ "$item" -le ${#users[@]} ]; then
+                item=${users[$((item-1))]}
+            else
+                echo -e "${RED}Gagal: nomor $item di luar daftar!${NC}"; return 1
+            fi
+        fi
+
+        # Validasi user ada dalam daftar
+        local found=0
+        local u2
+        for u2 in "${users[@]}"; do
+            if [ "$u2" = "$item" ]; then
+                found=1; break
+            fi
+        done
+        if [ "$found" -eq 0 ]; then
+            echo -e "${RED}Gagal: user '$item' tidak ditemukan dalam daftar!${NC}"; return 1
+        fi
+
+        # Cek duplikat dalam input
+        if [ -n "$result" ]; then
+            local existing_item
+            IFS=',' read -ra existing_items <<< "$result"
+            for existing_item in "${existing_items[@]}"; do
+                existing_item=$(echo "$existing_item" | xargs)
+                if [ "$existing_item" = "$item" ]; then
+                    echo -e "${RED}Gagal: user '$item' sudah ditambahkan!${NC}"; return 1
+                fi
+            done
+        fi
+
+        if [ -z "$result" ]; then
+            result="$item"
+        else
+            result="$result,$item"
+        fi
+    done
+    user="$result"
 
     # List banner tersedia
     echo ""
