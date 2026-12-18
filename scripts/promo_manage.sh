@@ -304,6 +304,153 @@ promo_view() {
 # Menu standalone (ketika dijalankan langsung)
 # ------------------------------------------------------------------------------
 
+banner_manage() {
+    while true; do
+        clear
+        echo -e "${CYAN}=== MANAJEMEN BANNER ===${NC}"
+        echo ""
+        echo -e "${YELLOW}--- BANNER SAAT INI (/etc/issue.net) ---${NC}"
+        cat /etc/issue.net 2>/dev/null || echo "(kosong)"
+        echo ""
+        echo -e "${CYAN}--- AKSI BANNER ---${NC}"
+        echo "  1. Edit banner di editor (nano/vi)"
+        echo "  2. Reset ke banner bawaan"
+        echo "  3. Simpan banner saat ini ke slot"
+        echo "  4. Daftar Banner Tersimpan (muat/hapus)"
+        echo ""
+        echo -e "${RED}  0. Kembali${NC}"
+        echo ""
+        read -p "Pilih (0-4): " b || return 0
+        case $b in
+            1)
+                if command -v nano &>/dev/null; then
+                    nano /etc/issue.net
+                elif command -v vi &>/dev/null; then
+                    vi /etc/issue.net
+                else
+                    echo -e "${RED}Tidak ada editor (nano/vi) terpasang!${NC}"
+                fi
+                read -p "Tekan Enter untuk kembali..." ;;
+            2)
+                maxlog=$(grep "^MAX_LOGIN=" "${DIR}/config/.env" 2>/dev/null | cut -d= -f2)
+                if [ -z "$maxlog" ]; then
+                    echo -e "${YELLOW}PERINGATAN: MAX_LOGIN tidak ditemukan di config/.env, menggunakan default 5.${NC}"
+                    maxlog=5
+                fi
+                cat > /etc/issue.net <<BEOF
+<br>
+<center>
+<p align="center">
+<font color="cyan">╔════════════════════════╗</font><br>
+<font color="yellow"><b>⚡ PREMIUM VPN SERVICE ⚡</b></font><br>
+<font color="cyan">╠════════════════════════╣</font><br>
+<font color="green">✅ KONEKSI BERHASIL</font><br>
+<font color="orange">🌍 Server : Indonesia — Premium</font><br>
+<font color="aqua">🚀 Speed : up 100 Mbps</font><br>
+<font color="lime">📱 Maksimal ${maxlog} Perangkat/Akun</font><br>
+<font color="orange">⚔ Auto-Kill AKTIF</font><br>
+<font color="white">──────────────────</font><br>
+<font color="red">⛔ Dilarang: Torrent · DDoS · Data Waster · Hack</font><br>
+<font color="grey">🛡 Support : </font><font color="magenta"><a href="https://wa.me/6281223711096?text=Halo%2C%20saya%20ingin%20membeli%20layanan%20SSH%2FVPN.%20Bisa%20info%20paket%20dan%20harganya%3F" target="_blank" rel="noopener">+628****1096</a></font><br>
+<font color="cyan">╚════════════════════════╝</font><br>
+<font color="green"><b>═══ SELAMAT MENIKMATI ═══</b></font><br>
+</p>
+</center>
+BEOF
+                echo -e "${GREEN}Banner direset ke bawaan (limit ${maxlog} perangkat).${NC}"
+                read -p "Tekan Enter untuk kembali..." ;;
+            3)
+                mkdir -p "${DIR}/banners"
+                read -p "Nama slot (huruf/angka, 1-24): " nama
+                if ! [[ "$nama" =~ ^[a-zA-Z0-9_-]{1,24}$ ]]; then
+                    echo -e "${RED}Gagal: nama hanya huruf/angka/-/_ maks 24!${NC}"
+                elif [ -f "${DIR}/banners/${nama}.txt" ]; then
+                    read -p "Slot '${nama}' sudah ada — timpa? (y/N): " t
+                    if [[ "$t" =~ ^[Yy]$ ]]; then
+                        cp /etc/issue.net "${DIR}/banners/${nama}.txt"
+                        echo -e "${GREEN}Banner tersimpan ke slot '${nama}'.${NC}"
+                    else
+                        echo -e "${YELLOW}Dibatalkan.${NC}"
+                    fi
+                else
+                    cp /etc/issue.net "${DIR}/banners/${nama}.txt"
+                    echo -e "${GREEN}Banner tersimpan ke slot '${nama}'.${NC}"
+                fi
+                read -p "Tekan Enter untuk kembali..." ;;
+            4)
+                local dir="${DIR}/banners"
+                local files=()
+                for f in "$dir"/*.txt; do [ -f "$f" ] && files+=("$f"); done
+                if [ ${#files[@]} -eq 0 ]; then
+                    echo -e "${RED}Belum ada slot tersimpan.${NC}"
+                    read -p "Tekan Enter untuk kembali..."
+                    continue
+                fi
+                while true; do
+                    files=()
+                    for f in "$dir"/*.txt; do [ -f "$f" ] && files+=("$f"); done
+                    if [ ${#files[@]} -eq 0 ]; then
+                        echo -e "${RED}Tidak ada slot tersimpan.${NC}"
+                        break
+                    fi
+                    echo -e "${YELLOW}--- DAFTAR BANNER TERSIMPAN ---${NC}"
+                    local i
+                    for i in "${!files[@]}"; do
+                        local nm=$(basename "${files[$i]}" .txt)
+                        local tgl=$(stat -c '%y' "${files[$i]}" | cut -d. -f1)
+                        echo -e "$((i+1)). ${CYAN}$nm${NC} ($tgl)"
+                    done
+                    read -p "Pilih slot nomor (0 = kembali): " p || return 0
+                    [ -z "$p" ] || [ "$p" == "0" ] && break
+                    if ! [[ "$p" =~ ^[0-9]+$ ]] || [ "$p" -lt 1 ] || [ "$p" -gt ${#files[@]} ]; then
+                        echo -e "${RED}Gagal: nomor di luar daftar!${NC}"
+                        continue
+                    fi
+                    local pilih="${files[$((p-1))]}"
+                    local nm=$(basename "$pilih" .txt)
+                    echo ""
+                    echo -e "${CYAN}Slot: ${YELLOW}$nm${NC}"
+                    echo -e "${YELLOW}--- ISI (8 baris awal) ---${NC}"
+                    cat "$pilih" | head -8
+                    echo ""
+                    echo "  1. Muat (timpa banner aktif)"
+                    echo "  2. Hapus slot ini"
+                    echo "  0. Kembali ke daftar"
+                    read -p "Aksi (0-2): " a || return 0
+                    case $a in
+                        1)
+                            read -p "Yakin timpa banner aktif dengan '$nm'? (y/N): " y
+                            if [[ "$y" =~ ^[Yy]$ ]]; then
+                                cp "$pilih" /etc/issue.net
+                                echo -e "${GREEN}Banner dimuat dari '$nm'.${NC}"
+                                read -p "Tekan Enter untuk kembali..."
+                            else
+                                echo -e "${YELLOW}Dibatalkan.${NC}"
+                                sleep 1
+                            fi
+                            ;;
+                        2)
+                            read -p "Yakin hapus slot '$nm'? (y/N): " y
+                            if [[ "$y" =~ ^[Yy]$ ]]; then
+                                rm -f "$pilih"
+                                echo -e "${GREEN}Slot '$nm' dihapus.${NC}"
+                                sleep 1
+                            else
+                                echo -e "${YELLOW}Dibatalkan.${NC}"
+                                sleep 1
+                            fi
+                            ;;
+                        0) break ;;
+                        *) echo -e "${RED}Pilihan tidak valid!${NC}" ;;
+                    esac
+                done
+                read -p "Tekan Enter untuk kembali..." ;;
+            0) return 0 ;;
+            *) echo -e "${RED}Pilihan tidak valid!${NC}"; sleep 1 ;;
+        esac
+    done
+}
+
 promo_menu() {
     while true; do
         clear
@@ -314,10 +461,11 @@ promo_menu() {
         echo "  3. Aktifkan/Nonaktifkan promo"
         echo "  4. Hapus promo"
         echo "  5. Lihat detail promo"
+        echo "  6. Manajemen Banner"
         echo ""
         echo -e "${RED}  0. Kembali${NC}"
         echo ""
-        read -p "Pilih (0-5): " p || return 0
+        read -p "Pilih (0-6): " p || return 0
         case $p in
             1) promo_list; read -p "Tekan Enter untuk kembali..." ;;
             2) promo_add; read -p "Tekan Enter untuk kembali..." ;;
@@ -336,6 +484,7 @@ promo_menu() {
                 promo_view "$id"
                 read -p "Tekan Enter untuk kembali..."
                 ;;
+            6) banner_manage ;;
             0) return 0 ;;
             *) echo -e "${RED}Pilihan tidak valid!${NC}"; sleep 1 ;;
         esac
