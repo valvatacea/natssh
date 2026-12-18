@@ -1,4 +1,3 @@
-ws.log
 banners/
 __pycache__/
 *.pyc
@@ -6,16 +5,12 @@ host.conf
 port.conf
 ip.conf
 limits/
-conns.json
-audit_sess.log
-audit_state.json
 host_cf.conf
 hide_ip.conf
 promo_schedule.conf
 promo_targets.conf
 banners/.default_backup
 promo.log
-pending_sess.json
 config/cdn_geo.conf
 
 # runtime slowdns (isi key & env, jangan commit)
