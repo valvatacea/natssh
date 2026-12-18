@@ -36,4 +36,6 @@ logs/
 # secrets / local env
 config/.env
 config/.env.*
-config/promo.conf
+config/*.conf
+!config/cdn_geo.conf
+config/**/*.conf
