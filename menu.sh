@@ -1606,7 +1606,7 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/root/natssh/apply_speed.sh
+ExecStart=$DIR/apply_speed.sh
 RemainAfterExit=yes
 
 [Install]
