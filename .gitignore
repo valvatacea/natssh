@@ -37,5 +37,4 @@ logs/
 config/.env
 config/.env.*
 config/*.conf
-!config/cdn_geo.conf
 config/**/*.conf
