@@ -36,3 +36,4 @@ logs/
 # secrets / local env
 config/.env
 config/.env.*
+config/promo.conf
