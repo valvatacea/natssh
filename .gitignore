@@ -20,6 +20,7 @@ slowdns/logs/
 
 # runtime log (jangan commit)
 logs/
+*.log
 
 # secrets / local env
 config/.env
